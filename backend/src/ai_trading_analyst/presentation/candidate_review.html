@@ -22,7 +22,7 @@
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--ground); color: var(--ink);
+  body { margin: 0; display: flex; flex-direction: column; height: 100vh; background: var(--ground); color: var(--ink);
          font: 14.5px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
   .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
           padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -40,17 +40,19 @@
     outline: 2px solid var(--ema20); outline-offset: 1px; }
   button:disabled { opacity: .45; cursor: default; }
   button.gewaehlt { background: var(--ink); color: var(--panel); border-color: var(--ink); }
-  .haupt { display: grid; grid-template-columns: 270px 1fr; height: calc(100vh - 58px); }
+  .haupt { display: grid; grid-template-columns: 270px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
   @media (max-width: 860px) {
-    .haupt { grid-template-columns: 1fr; height: auto; }
+    body { height: auto; }
+    .haupt { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
     .liste { max-height: 34vh; }
   }
   .liste { overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
-  .liste button { display: grid; grid-template-columns: 82px 1fr auto; gap: 6px; width: 100%;
+  .liste button { display: grid; grid-template-columns: 96px 1fr auto; gap: 6px; width: 100%;
     text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
     background: transparent; padding: 7px 12px; font-weight: 400; }
   .liste button.aktiv { background: var(--hit-soft); }
-  .liste .datum { color: var(--ink3); font-variant-numeric: tabular-nums; }
+  .liste .datum { white-space: nowrap; color: var(--ink3); font-variant-numeric: tabular-nums; }
   .liste .sym { font-weight: 600; }
   .marken { display: flex; gap: 4px; }
   .marke { font: 600 10.5px ui-monospace, Menlo, monospace; padding: 1px 5px; border-radius: 2px;
@@ -141,6 +143,13 @@
     kopf();
   }
   const urteil = id => urteile[id] || (urteile[id] = {});
+  // Der aufgedeckte Chart reicht bis heute und verriete damit jeden spaeteren
+  // Kandidaten derselben Aktie. Deshalb erst, wenn alle blind bewertet sind.
+  const offeneDerAktie = symbol =>
+    KANDIDATEN.filter(k => k.symbol === symbol && !(urteile[k.id] || {}).trade).length;
+  const istAufgedeckt = k => offeneDerAktie(k.symbol) === 0;
+  // Angefangene Begruendungen ueberleben das Neuzeichnen (Fensterwechsel, Blaettern).
+  const entwurf = {};
 
   // ---------- Hilfen ----------
   const esc = s => String(s).replace(/[&<>"']/g,
@@ -207,7 +216,7 @@
     const el = document.getElementById("detail");
     if (!KANDIDATEN.length) { el.innerHTML = `<div class="leer">Keine Kandidaten gespeichert.</div>`; return; }
     const k = KANDIDATEN[aktiv], u = urteil(k.id), S = D.serien[k.symbol];
-    const aufgedeckt = !!u.trade;
+    const aufgedeckt = istAufgedeckt(k), beurteilt = !!u.trade;
     const signale = k.signale.length ? k.signale.map(kriterium).join(", ") : "nicht gespeichert";
     let heute;
     if (k.heute.kandidat) heute = "ja";
@@ -240,17 +249,20 @@
         `</div><textarea id="ergebnisnotiz" placeholder="Notiz zum Verlauf (optional)">${esc(u.ergebnis_notiz || "")}</textarea></section>`;
     }
 
-    const tradeTeil = aufgedeckt
-      ? `<section class="karte"><h3>1 \u00b7 Dein Trade-Urteil (blind)</h3>` +
+    const tradeTeil = beurteilt
+      ? `<section class="karte"><h3>1 \u00b7 Dein Trade-Urteil${u.nicht_blind ? "" : " (blind)"}</h3>` +
         `<div class="fest">Trade aufgesetzt: <span class="wert">${TRADE[u.trade]}</span>` +
         `${u.trade_notiz ? " \u2013 " + esc(u.trade_notiz) : ""}</div>` +
-        `<div class="klein">Festgehalten am ${new Date(u.trade_am).toLocaleString("de-DE")} vor dem Aufdecken. ` +
+        `<div class="klein">Festgehalten am ${new Date(u.trade_am).toLocaleString("de-DE")}` +
+        `${u.nicht_blind ? " \u2013 nicht blind, der Verlauf war schon einmal aufgedeckt" : ""}. ` +
+        (aufgedeckt ? "" : `Der Verlauf bleibt verdeckt, bis auch die übrigen Kandidaten von ` +
+          `${esc(k.symbol)} bewertet sind (noch ${offeneDerAktie(k.symbol)}). `) +
         `Ändern nur über \u201eBewertung zurücksetzen\u201c.</div></section>`
       : `<section class="karte"><h3>1 \u00b7 Hättest du hier einen Trade aufgesetzt?</h3>` +
         `<div class="wahl">` + Object.entries(TRADE).map(([w, t]) =>
           `<button type="button" data-trade="${w}">${t} <span class="klein">(${t[0]})</span></button>`).join("") +
-        `</div><textarea id="tradenotiz" placeholder="Begründung (optional) \u2013 z. B. was dich überzeugt oder abgehalten hätte"></textarea>` +
-        `<div class="klein">Mit der Wahl wird das Urteil festgehalten und der Verlauf danach aufgedeckt.</div></section>`;
+        `</div><textarea id="tradenotiz" placeholder="Begründung (optional) \u2013 z. B. was dich überzeugt oder abgehalten hätte">${esc(entwurf[k.id] || "")}</textarea>` +
+        `<div class="klein">Mit der Wahl wird das Urteil festgehalten; es geht blind mit dem nächsten Kandidaten weiter.</div></section>`;
 
     el.innerHTML =
       `<div class="titel"><h2>${esc(k.symbol)}</h2>` +
@@ -282,6 +294,8 @@
     el.querySelectorAll("[data-trade]").forEach(b => b.addEventListener("click", () => setzeTrade(b.dataset.trade)));
     el.querySelectorAll("[data-ergebnis]").forEach(b => b.addEventListener("click", () => {
       u.ergebnis = b.dataset.ergebnis; u.ergebnis_am = new Date().toISOString(); sichere(); liste(); detail(); }));
+    const tradenotiz = document.getElementById("tradenotiz");
+    if (tradenotiz) tradenotiz.addEventListener("input", () => { entwurf[k.id] = tradenotiz.value; });
     const notiz = document.getElementById("ergebnisnotiz");
     if (notiz) notiz.addEventListener("change", () => { u.ergebnis_notiz = notiz.value.trim(); sichere(); });
     document.getElementById("zurueck").addEventListener("click", () => schritt(-1));
@@ -289,7 +303,9 @@
     document.getElementById("naechsterOffen").addEventListener("click", naechsterOffener);
     document.getElementById("ruecksetzen").addEventListener("click", () => {
       if (!confirm("Beide Urteile zu diesem Kandidaten löschen? Der Chart wird wieder verdeckt.")) return;
-      delete urteile[k.id]; sichere(); liste(); detail();
+      if (aufgedeckt || u.nicht_blind) urteile[k.id] = { nicht_blind: true };
+      else delete urteile[k.id];
+      sichere(); liste(); detail();
     });
     zeichne();
   }
@@ -299,7 +315,8 @@
     const notiz = document.getElementById("tradenotiz");
     u.trade = wert; u.trade_am = new Date().toISOString();
     u.trade_notiz = notiz ? notiz.value.trim() : "";
-    sichere(); liste(); detail();
+    delete entwurf[k.id];
+    sichere(); naechsterOffener();
   }
   function schritt(r) {
     const ids = sichtbare();
@@ -308,11 +325,14 @@
     const neu = pos < 0 ? ids[0] : ids[Math.max(0, Math.min(ids.length - 1, pos + r))];
     zeige(neu);
   }
+  // Erst alle blinden Urteile, dann die Ergebnisse.
   function naechsterOffener() {
-    for (let s = 1; s <= KANDIDATEN.length; s++) {
-      const i = (aktiv + s) % KANDIDATEN.length, u = urteile[KANDIDATEN[i].id] || {};
-      if (!u.trade || !u.ergebnis) { zeige(i); return; }
-    }
+    for (const feld of ["trade", "ergebnis"])
+      for (let s = 1; s <= KANDIDATEN.length; s++) {
+        const i = (aktiv + s) % KANDIDATEN.length;
+        if (!(urteile[KANDIDATEN[i].id] || {})[feld]) { zeige(i); return; }
+      }
+    zeige(aktiv);
   }
 
   // ---------- Chart ----------
@@ -326,8 +346,8 @@
   function zeichne() {
     const cv = document.getElementById("chart");
     if (!cv) return;
-    const k = KANDIDATEN[aktiv], S = D.serien[k.symbol], u = urteile[k.id] || {};
-    const bis = u.trade ? S.c.length - 1 : k.i;
+    const k = KANDIDATEN[aktiv], S = D.serien[k.symbol];
+    const bis = istAufgedeckt(k) ? S.c.length - 1 : k.i;
     const von = Math.max(0, k.i - fenster);
     const n = bis - von + 1;
     const dpr = window.devicePixelRatio || 1;
@@ -447,6 +467,7 @@
         schluss: k.schluss, regelversion: k.regel, signale: k.signale,
         heutige_regel_kandidat: k.heute.kandidat, heutige_regel_grund: k.heute.grund,
         trade: u.trade, trade_notiz: u.trade_notiz || "", trade_am: u.trade_am,
+        blind: !u.nicht_blind,
         ergebnis: u.ergebnis || null, ergebnis_notiz: u.ergebnis_notiz || "", ergebnis_am: u.ergebnis_am || null };
     });
     const datei = { format: "ata-kandidatendurchsicht", version: 1, exportiert: new Date().toISOString(),
@@ -468,6 +489,7 @@
       for (const b of inhalt.bewertungen) {
         if (!b.screening_result_id || !TRADE[b.trade]) continue;
         urteile[b.screening_result_id] = { trade: b.trade, trade_notiz: b.trade_notiz || "", trade_am: b.trade_am,
+          nicht_blind: b.blind === false || undefined,
           ergebnis: ERGEBNIS[b.ergebnis] ? b.ergebnis : undefined, ergebnis_notiz: b.ergebnis_notiz || "",
           ergebnis_am: b.ergebnis_am || undefined };
         n += 1;

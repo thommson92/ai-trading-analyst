@@ -28,6 +28,7 @@ from ai_trading_analyst.domain.analysis import (
     OptionsBacktestResultRepository,
     OptionsDataProviderError,
     ProcessingErrorRepository,
+    RecordedCandidate,
     ResearchProviderError,
     RunStatus,
     ScreeningResultRepository,
@@ -424,6 +425,9 @@ class FakeScreeningResultRepository:
 
     def symbols_for_run(self, run_id: uuid.UUID) -> frozenset[str]:
         return frozenset(o.stock.symbol for o in self.list_for_run(run_id))
+
+    def list_candidates(self) -> Sequence[RecordedCandidate]:
+        raise NotImplementedError("Nur die Kandidatendurchsicht liest hier, gegen PostgreSQL.")
 
 
 class FakeBacktestResultRepository:

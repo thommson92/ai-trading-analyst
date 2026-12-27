@@ -2,8 +2,9 @@
 
 Sie beantwortet eine Frage, die kein Backtest beantwortet -- *haette ein
 Mensch mit Erfahrung hier einen Trade aufgesetzt?* Dafuer zeigt die Seite je
-Kandidat den Chart **nur bis zur Entscheidungskerze des Laufs**. Erst wenn das
-Urteil festgehalten ist, laesst sich der Verlauf danach aufdecken und getrennt
+Kandidat den Chart **nur bis zur Entscheidungskerze des Laufs**. Erst wenn alle
+Kandidaten einer Aktie beurteilt sind -- der Verlauf des einen verriete sonst
+den naechsten --, laesst sich der Verlauf danach aufdecken und getrennt
 als zweites Urteil festhalten: *haette der Trade funktioniert?* Beide Urteile
 bleiben getrennt, damit das zweite das erste nicht nachtraeglich faerbt.
 
