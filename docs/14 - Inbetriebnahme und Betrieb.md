@@ -195,11 +195,13 @@ Einstellungen → API → Settings:
 
 - **"Enable ActiveX and Socket Clients"** aktivieren.
 - **Client-ID 17 freihalten.** Läuft an derselben TWS eine weitere Anwendung,
-  braucht jede ihre eigene ID (Trade Automation Toolbox: 99).
-- **"Read-Only API" nicht aktivieren**, solange eine andere Anwendung über
-  dieselbe TWS echte Orders überträgt — der Schalter gilt TWS-weit und würde
-  auch sie blockieren. Dass der Analyzer nur liest, ist in seinem Code
-  verankert, nicht in dieser Einstellung.
+  braucht jede ihre eigene ID. Seit 2026-12-27 gibt es keine weitere mehr
+  ([ADR 0079](adr/0079-tws-ohne-zweite-anwendung.md)).
+- **"Read-Only API" aktivieren.** Der Analyzer verbindet sich im Lesemodus und
+  braucht keine Orderrechte; der Schalter ist die zweite Sperre neben der im
+  Code. Bis 2026-12-27 blieb er aus, weil die Trade Automation Toolbox über
+  dieselbe TWS echte Orders übertrug — kommt wieder eine handelnde Anwendung
+  dazu, muss er wieder aus (ADR 0079).
 - Port 7496 (TWS Live). Paper 7497, IB Gateway 4001 bzw. 4002.
 
 Erster Abruf bewusst mit **einem** Symbol, damit ein Fehler in Sekunden statt in
@@ -1927,6 +1929,11 @@ Fundamentaldaten `edgar`, Optionsanalyse `ibkr`, Technical Agent
 die Einzelprobe aus Stufe G Schritt 2 bleibt der Weg für gezielte
 Recherchen), Meldung `telegram`.
 
+**Die TWS dient seit dem 2026-12-27 nur noch diesem Programm.** Die Trade
+Automation Toolbox läuft nicht mehr; die Ruhezeiten sind abgeschaltet, und
+„Read-Only API" ist einzuschalten
+([ADR 0079](adr/0079-tws-ohne-zweite-anwendung.md)).
+
 Maßgeblich ist der Argumentstring des Aufgabenplanungs-Eintrags auf dem
 Server — dieser Absatz beschreibt ihn nur. Ändert sich der geschaltete
 Stand, wird er hier nachgeführt; vor dem 2026-09-01 gab es keinen
@@ -2191,8 +2198,17 @@ der Sperre, die der hängende Lauf hielt.
 
 ## Ruhezeiten um die eigenen Handelszeitpunkte
 
-Auf dem Server handelt eine zweite Anwendung über dieselbe TWS-Instanz. Die
-eigene Client-ID (17 hier, 99 dort) verhindert, dass sich die beiden die
+> **Derzeit abgeschaltet** (seit 2026-12-27,
+> [ADR 0079](adr/0079-tws-ohne-zweite-anwendung.md)). Die Trade Automation
+> Toolbox läuft nicht mehr, in `config/default.yaml` steht deshalb
+> `radius_minuten: 0`. Die Zeitpunkte sind stehen geblieben. Dieser Abschnitt
+> beschreibt den Mechanismus für den Fall, dass wieder eine handelnde
+> Anwendung an dieselbe TWS kommt: Radius zurück auf 5, Zeitpunkte gegen
+> deren Handelsplan prüfen. Solange er aus ist, fehlen im Protokoll die
+> Zeilen `Ruhezeiten: …` und `Ruhezeit bis …`, und `ruhesekunden` bleibt 0.
+
+Auf dem Server handelte eine zweite Anwendung über dieselbe TWS-Instanz. Die
+eigene Client-ID (17 hier, 99 dort) verhinderte, dass sich die beiden die
 *Verbindung* streiten — die Marktdatenleitungen gehören aber dem **Konto**.
 Dagegen hilft nur Schweigen ([ADR 0078](adr/0078-ruhezeiten-um-die-handelszeitpunkte.md)).
 
