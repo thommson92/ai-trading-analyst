@@ -59,10 +59,9 @@ jobs:
       # Fund in der zweiten ist nicht dasselbe wie einer in der ersten, aber
       # wissen will man beides. `--disable-pip` haelt den Audit von der
       # Aufloesung fern.
-      # **Die npm-Haelfte meldet derzeit bewusst rot.** `postcss` kommt
-      # transitiv ueber Next.js 15, und die Fassung dagegen ist Next 16.
-      # Der Punkt ist beschieden und steht mit Begruendung in Doc 14,
-      # Abschnitt "Pflege" -- er wird beim naechsten Turnus neu bewertet.
+      # Was beschieden und bewusst stehen gelassen ist, steht mit Begruendung
+      # in Doc 14, Abschnitt "Pflege" -- ein roter Lauf ist zuerst daran zu
+      # messen.
       - name: Python und npm
         run: |
           stand=0
