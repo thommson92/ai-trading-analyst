@@ -37,7 +37,8 @@ updates:
     # Hauptversionen, die heute nicht gehen. Ohne diese Liste ist der
     # Sammel-PR `werkzeuge` jeden Monat rot (#106, #113).
     ignore:
-      # typescript-eslint verlangt TypeScript < 6.1.
+      # typescript-eslint verlangt TypeScript < 6.1. Die Sperre haelt damit auch
+      # das zulaessige 6.0 zurueck; das ist ein Schritt von Hand.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
       # Die Typen folgen der Node-Hauptversion des Servers (22).
