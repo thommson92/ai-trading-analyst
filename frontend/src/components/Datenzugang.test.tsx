@@ -38,8 +38,12 @@ const MANIFEST: Manifest = {
   files: {},
 };
 
+// Bewusst eine Attrappe und kein echter `Datenbaum`: Das Modul ist oben
+// weggemockt, und `Datenzugang` liest vom Baum nur `manifest`. Der Umweg
+// ueber `unknown` sagt das ausdruecklich -- ein Objektliteral ist keine
+// Instanz der Klasse, und eine Methode wie `lade` gaebe es hier nicht.
 function baumMit(manifest: Manifest = MANIFEST): Datenbaum {
-  return { manifest } as Datenbaum;
+  return { manifest } as unknown as Datenbaum;
 }
 
 beforeEach(() => {
