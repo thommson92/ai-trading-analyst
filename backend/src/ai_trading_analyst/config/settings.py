@@ -207,9 +207,11 @@ class RuhezeitpunktConfig(_Section):
 class RuhezeitenConfig(_Section):
     """Fenster, in denen keine Anfrage an die TWS geht (ADR 0078).
 
-    Auf demselben Server handelt eine zweite Anwendung ueber dieselbe
-    TWS-Instanz; beide belegen Marktdatenleitungen des Kontos. Um ihre
-    Auftraege herum schweigt dieses Programm.
+    Gedacht fuer eine zweite Anwendung, die ueber dieselbe TWS-Instanz
+    handelt; beide belegen Marktdatenleitungen des Kontos. Um ihre Auftraege
+    herum schweigt dieses Programm. Seit ADR 0079 gibt es keine solche
+    Anwendung mehr, und die ausgelieferte Konfiguration schaltet die Sperre
+    mit ``radius_minuten: 0`` ab.
 
     **Ausgeliefert leer** -- wer keine zweite Anwendung betreibt, soll keine
     Wartezeit erben. Die Zeitpunkte haengen am Handelsplan des Inhabers und
@@ -241,8 +243,8 @@ class IbkrConfig(_Section):
     port: PositiveInt = 7496
     client_id: PositiveInt = 17
     """Muss sich von der Client-ID jeder anderen Anwendung an derselben
-    TWS-Instanz unterscheiden (ADR 0013, Koexistenz mit der Trade Automation
-    Toolbox: dort Client-ID 99)."""
+    TWS-Instanz unterscheiden (ADR 0013). Die fruehere Trade Automation
+    Toolbox hatte 99; seit ADR 0079 laeuft dort keine andere Anwendung mehr."""
     ruhezeiten: RuhezeitenConfig = RuhezeitenConfig()
     """Wann dieses Programm die TWS in Ruhe laesst (ADR 0078).
 

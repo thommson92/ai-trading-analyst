@@ -430,3 +430,32 @@ class TestFensterAbruf:
         geliefert = self._quelle(ib).fetch_window(AAPL, rand, 365)
 
         assert [bar.start for bar in geliefert] == [sauber]
+
+
+class TestLesemodus:
+    """Die Verbindung meldet sich im Lesemodus an (ADR 0079).
+
+    Das ist die eine Ausnahme vom Modulkopf: Geprueft wird nicht, wie
+    ``ib_async`` eine Verbindung aufbaut, sondern nur, was dieses Programm
+    dabei **verlangt**. Ohne ``readonly=True`` fragt die Bibliothek beim
+    Aufbau Orders ab; bei eingeschaltetem "Read-Only API" lehnt die TWS das
+    ab, und jeder Aufbau wartet bis zum Timeout und protokolliert Fehler.
+    """
+
+    def test_die_verbindung_wird_lesend_aufgebaut(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        import ib_async
+
+        aufrufe: list[dict[str, object]] = []
+
+        class FakeIb:
+            def connect(self, *args: object, **kwargs: object) -> None:
+                aufrufe.append(kwargs)
+
+        monkeypatch.setattr(ib_async, "IB", FakeIb)
+        quelle = IbAsyncBarSource(UNBESETZTER_PORT, native_bar_minutes=15, duration="1 Y")
+
+        quelle._connection()
+
+        (aufruf,) = aufrufe
+        assert aufruf["readonly"] is True
+        assert aufruf["clientId"] == UNBESETZTER_PORT.client_id
