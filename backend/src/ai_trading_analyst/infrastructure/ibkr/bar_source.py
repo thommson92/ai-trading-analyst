@@ -21,11 +21,11 @@ ist in allen drei Faellen derselbe -- IBKR laesst je Client-ID genau eine
 Verbindung zu, und derselbe Lock serialisiert die Zugriffe. Ausgewertet wird
 das Geholte jeweils anderswo (``calendar.py``, ``option_chain.py``).
 
-Sicherheitsgrenze (ADR 0014, Dimension 1): Hier wird ausschliesslich gelesen.
-Es gibt in diesem Modul keinen ordererzeugenden Aufruf, und das ist die
-verbindliche Beschraenkung -- nicht der TWS-weite Schalter "Read-Only API",
-der auch die auf derselben TWS-Instanz laufende Fremdanwendung an echten
-Orderuebermittlungen hindern wuerde.
+Sicherheitsgrenze (ADR 0014, Dimension 1; ADR 0079): Hier wird
+ausschliesslich gelesen. Es gibt in diesem Modul keinen ordererzeugenden
+Aufruf, und das bleibt die verbindliche Beschraenkung. Seit an der TWS keine
+zweite Anwendung mehr handelt, kommt der TWS-weite Schalter "Read-Only API"
+als zweite Sperre dazu; die Verbindung meldet sich deshalb im Lesemodus an.
 """
 
 from __future__ import annotations
@@ -112,8 +112,9 @@ class IbkrConnectionSettings:
     """Verbindungsparameter -- Konfiguration, keine Geheimnisse.
 
     ``client_id`` muss sich von der Client-ID jeder anderen Anwendung an
-    derselben TWS-Instanz unterscheiden (ADR 0013, Nachtrag zur Koexistenz mit
-    der Trade Automation Toolbox).
+    derselben TWS-Instanz unterscheiden (ADR 0013). Seit dem Wegfall der Trade
+    Automation Toolbox (ADR 0079) ist dieses Programm die einzige; die eigene
+    ID bleibt trotzdem, damit eine spaetere zweite Anwendung nichts erbt.
     """
 
     host: str
@@ -909,6 +910,12 @@ class IbAsyncBarSource:
                 self._settings.port,
                 clientId=self._settings.client_id,
                 timeout=self._settings.connect_timeout_seconds,
+                # **Lesemodus (ADR 0079).** Ohne ihn fragt ib_async beim
+                # Aufbau offene und erledigte Orders ab. Bei eingeschaltetem
+                # "Read-Only API" lehnt die TWS das ab, und der Aufbau wartete
+                # auf Antworten, die nie kommen. Gebraucht werden die Orders
+                # hier nirgends -- dieses Modul liest nur Kurse.
+                readonly=True,
             )
         except Exception as error:  # Systemgrenze: TWS nicht erreichbar
             raise IbkrBarSourceError(

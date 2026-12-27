@@ -387,10 +387,29 @@ class TestDieAusgelieferteKonfiguration:
 
     Ohne diesen Test liesse eine geaenderte Zeile dort alle anderen Tests
     gruen -- sie bauen ihre Zeitpunkte von Hand nach.
+
+    **Seit ADR 0079 abgeschaltet** (``radius_minuten: 0``), weil die zweite
+    Anwendung an der TWS weggefallen ist. Die Zeitpunkte bleiben stehen; der
+    Weg zurueck ist eine einzige Zahl. Geprueft wird deshalb beides: dass die
+    Datei heute keine Sperre ergibt, und dass sie mit dem frueheren Radius
+    wieder genau den validierten Stand ergaebe.
     """
 
-    def test_die_datei_ergibt_genau_den_validierten_stand(self) -> None:
-        gebaut = build_ruhezeiten(load_config().config)
+    def _wieder_eingeschaltet(self) -> object:
+        basis = load_config().config
+        ruhezeiten = basis.market_data.ibkr.ruhezeiten.model_copy(
+            update={"radius_minuten": int(VALIDIERT.radius.total_seconds() // 60)}
+        )
+        ibkr = basis.market_data.ibkr.model_copy(update={"ruhezeiten": ruhezeiten})
+        return basis.model_copy(
+            update={"market_data": basis.market_data.model_copy(update={"ibkr": ibkr})}
+        )
+
+    def test_die_datei_ergibt_heute_keine_sperre(self) -> None:
+        assert build_ruhezeiten(load_config().config) is None
+
+    def test_wieder_eingeschaltet_ergibt_sie_genau_den_validierten_stand(self) -> None:
+        gebaut = build_ruhezeiten(self._wieder_eingeschaltet())  # type: ignore[arg-type]
 
         assert gebaut is not None
         assert gebaut.radius == VALIDIERT.radius
@@ -401,7 +420,7 @@ class TestDieAusgelieferteKonfiguration:
         """Zwischen 12:50 und 13:10 liegt die einzige Zeit, in der der
         Backfill ununterbrochen arbeitet. Ein Fenster dort verlaengerte den
         Lauf deutlich staerker als zehn Minuten (ADR 0078, Folgen)."""
-        gebaut = build_ruhezeiten(load_config().config)
+        gebaut = build_ruhezeiten(self._wieder_eingeschaltet())  # type: ignore[arg-type]
         assert gebaut is not None
 
         for minute in range(50, 60):

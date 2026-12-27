@@ -1,9 +1,14 @@
 """Wann dieses Programm die TWS in Ruhe laesst (ADR 0078).
 
-Auf demselben Server handelt eine zweite Anwendung ueber dieselbe
-TWS-Instanz. Beide belegen Marktdatenleitungen des Kontos -- eine Ressource,
-die das Konto hat und nicht die Verbindung. Um ihre Auftraege herum schweigt
+Auf demselben Server handelte eine zweite Anwendung ueber dieselbe
+TWS-Instanz. Beide belegten Marktdatenleitungen des Kontos -- eine Ressource,
+die das Konto hat und nicht die Verbindung. Um ihre Auftraege herum schwieg
 dieses Programm deshalb.
+
+**Seit ADR 0079 abgeschaltet**, weil diese Anwendung nicht mehr laeuft. Der
+Mechanismus bleibt fuer den Fall, dass wieder eine dazukommt; die
+Konfiguration schaltet ihn mit ``radius_minuten: 0`` ab, ohne die Zeitpunkte
+zu loeschen.
 
 **Die Zeitpunkte pflegt der Inhaber**, in Boersenzeit, in
 ``config/default.yaml``. Sie stehen nicht im Code: Sie haengen an seinem
