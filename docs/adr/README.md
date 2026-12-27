@@ -21,8 +21,8 @@ for z in $(git branch -r --format='%(refname:short)' | grep -v HEAD); do
 done | sed 's|.*/||' | grep -oE '^[0-9]{4}' | sort -u | tail -3
 ```
 
-Stand 2026-10-09: hoechste vergebene Nummer **0078**, reserviert bis **0077**,
-naechste freie **0079**. 0070 und 0071 kamen aus `feature/betrieb-sicherung`
+Stand 2026-12-27: hoechste vergebene Nummer **0079**, reserviert bis **0077**,
+naechste freie **0080**. 0070 und 0071 kamen aus `feature/betrieb-sicherung`
 nach -- genau der Fall, den dieser Abschnitt beschreibt; 0075 bis 0077 stehen
 unten in der Tabelle als Reservierung.
 
@@ -69,8 +69,8 @@ entsteht ein neues ADR, das das alte ausdruecklich abloest.
 | [0010](0010-gate-g1-freigegeben.md) | Gate G1 fachlich freigegeben -- Indikator- und Signalparameter | Angenommen (Indikatorparameter gelten fort; Signal-B-Formel und 2-aus-3-Regel durch [0056](0056-kaufsignale-und-zusatzkriterien.md) abgelöst) |
 | [0011](0011-ci-dispatch-unzuverlaessig.md) | GitHub-Actions-Workflow-Dispatch ist unzuverlaessig (Plattformseitig) | Angenommen (Nachtrag 2026-08-23: Verhalten besteht nicht mehr; der Merge-Schutz steht seit [0031](0031-merge-schutz-aktiv.md)) |
 | [0012](0012-gate-g3-strang-a-no-go-non-display-nutzung.md) | Gate G3 Strang A -- NO_GO wegen Non-Display-Nutzungsverbots der TradingView-Nutzungsbedingungen | Angenommen |
-| [0013](0013-interactive-brokers-kandidat-vorschlag.md) | Interactive Brokers als nächster Kandidat für Marktdaten -- Spike vorgeschlagen | Angenommen (Spike abgeschlossen, GO_WITH_LIMITATIONS; Schritt 4 freigegeben durch ADR 0014) |
-| [0014](0014-ibkr-produktivintegration-freigegeben.md) | IBKR als produktive Marktdaten-Grundlage freigegeben -- technisch GO_WITH_LIMITATIONS, vertraglich GO | Angenommen |
+| [0013](0013-interactive-brokers-kandidat-vorschlag.md) | Interactive Brokers als nächster Kandidat für Marktdaten -- Spike vorgeschlagen | Angenommen (Spike abgeschlossen, GO_WITH_LIMITATIONS; Schritt 4 freigegeben durch ADR 0014; Vorgabe „Read-Only API aus“ durch [0079](0079-tws-ohne-zweite-anwendung.md) gegenstandslos) |
+| [0014](0014-ibkr-produktivintegration-freigegeben.md) | IBKR als produktive Marktdaten-Grundlage freigegeben -- technisch GO_WITH_LIMITATIONS, vertraglich GO | Angenommen (Vorgabe „Read-Only API aus“ durch [0079](0079-tws-ohne-zweite-anwendung.md) gegenstandslos) |
 | [0015](0015-plattformunabhaengige-lock-dateien.md) | Lock-Dateien plattformunabhängig erzeugen (uv statt pip-compile) | Angenommen |
 | [0016](0016-ibkr-keine-quelle-fuer-research-daten.md) | IBKR ist keine Quelle für Research-Daten (RESC: NO_GO) | Angenommen |
 | [0017](0017-finnhub-fuer-earnings-und-ratings.md) | Finnhub als Quelle für Earnings-Termine und Analystenratings | Angenommen; Nachtrag 2026-09-01: Kalenderfenster 120 Tage, Klassenaktien-Schreibweise übersetzt |
@@ -134,7 +134,8 @@ entsteht ein neues ADR, das das alte ausdruecklich abloest.
 | 0075 | Splitnachweis im Backfill (AUDIT-003-001) | *reserviert, noch nicht geschrieben* |
 | 0076 | Wirkungslose Kennzeichnungen: `EARNINGS_EXCLUDED` und Datenabdeckung (AUDIT-003-003, -004) | *reserviert* |
 | 0077 | Liquiditätsstufe `POOR` in Meldung und Attraktivität (AUDIT-003-005) | *reserviert* |
-| [0078](0078-ruhezeiten-um-die-handelszeitpunkte.md) | Ruhezeiten um die Handelszeitpunkte | Vorgeschlagen |
+| [0078](0078-ruhezeiten-um-die-handelszeitpunkte.md) | Ruhezeiten um die Handelszeitpunkte | Vorgeschlagen; ausgesetzt durch ADR 0079 |
+| [0079](0079-tws-ohne-zweite-anwendung.md) | Die TWS ohne zweite Anwendung — Lesemodus und keine Ruhezeiten | Vorgeschlagen |
 
 ## Offene Entscheidungen
 

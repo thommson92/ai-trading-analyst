@@ -144,7 +144,7 @@ unproblematisch.
 | Die Telegram-Meldung enthält Symbole, Signalzahl, beide Scores, die Empfehlungsstufe und den besten Put-Vorschlag — **keinen Link**, weil das Dashboard bisher nicht erreichbar war; der Nachtrag zu ADR 0040 bindet die Link-Frage an die Neubewertung der Exposition | [ADR 0040](../adr/0040-inhalt-der-ergebnismeldung.md), [ADR 0047](../adr/0047-scores-in-der-ergebnismeldung.md), [ADR 0055](../adr/0055-put-vorschlag-und-signalzahl-in-der-ergebnismeldung.md) |
 | Im Dauerbetrieb läuft die Recherche mit `none`; der Modelltext in den Berichten stammt heute vom Technical Agent. Das Deployment-Gate aus ADR 0022 wird erst scharf, wenn die Recherche wieder eingeschaltet wird | [ADR 0051](../adr/0051-research-im-dauerbetrieb-abgeschaltet.md), Doc 14 Betriebszustand |
 | Die Watchlist umfasst drei Dateien mit zusammen rund 210 Einträgen, rund 190 verschiedene Symbole | `watchlists/*.txt`, ADR 0045 (191 Titel) |
-| Der Server ist der Handelsrechner (TWS mit Orderrecht der Trade Automation Toolbox); nichts daran ändert sich durch diesen Spike | Doc 14 Stufe D, erster Spike |
+| Der Server ist der Handelsrechner (TWS mit Orderrecht der Trade Automation Toolbox; seit 2026-12-27 nicht mehr, [ADR 0079](../adr/0079-tws-ohne-zweite-anwendung.md)); nichts daran ändert sich durch diesen Spike | Doc 14 Stufe D, erster Spike |
 
 ### 2.2 Gemessene und geschätzte Datenmengen
 

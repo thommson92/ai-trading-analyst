@@ -48,15 +48,22 @@ market_data:
     # TWS Live 7496, TWS Paper 7497, IB Gateway Live 4001, Paper 4002.
     port: 7496
     # Muss sich von der Client-ID jeder anderen Anwendung an derselben
-    # TWS-Instanz unterscheiden (Trade Automation Toolbox: 99).
+    # TWS-Instanz unterscheiden. Seit 2026-12-27 gibt es keine andere mehr
+    # (ADR 0079); die frühere Trade Automation Toolbox hatte 99.
     client_id: 17
     # Wann dieses Programm die TWS in Ruhe lässt
     # (docs/adr/0078-ruhezeiten-um-die-handelszeitpunkte.md).
     #
-    # Auf demselben Server handelt eine zweite Anwendung über dieselbe
-    # TWS-Instanz. Die eigene Client-ID oben verhindert, dass sich die beiden
-    # die *Verbindung* streiten — die Marktdatenleitungen gehören aber dem
-    # Konto und nicht der Verbindung. Dagegen hilft nur Schweigen.
+    # **Seit 2026-12-27 abgeschaltet** (ADR 0079): 'radius_minuten: 0'. Die
+    # Trade Automation Toolbox, um deren Aufträge herum geschwiegen wurde,
+    # läuft nicht mehr. Die Zeitpunkte bleiben stehen — wer wieder eine
+    # zweite Anwendung an dieselbe TWS hängt, setzt den Radius zurück auf 5
+    # und prüft die Zeitpunkte gegen deren Handelsplan.
+    #
+    # Damals: Auf demselben Server handelte eine zweite Anwendung über
+    # dieselbe TWS-Instanz. Die eigene Client-ID oben verhinderte, dass sich
+    # die beiden die *Verbindung* streiten — die Marktdatenleitungen gehören
+    # aber dem Konto und nicht der Verbindung. Dagegen half nur Schweigen.
     #
     # **Das hier pflegt der Inhaber.** Die Zeitpunkte hängen an seinem
     # Handelsplan, nicht an einer technischen Eigenschaft. Uhrzeiten in
@@ -76,7 +83,7 @@ market_data:
     # nach 12:50 legt, verlängert den Lauf deutlich stärker — dort liegt die
     # einzige durchgehende Arbeitszeit.
     ruhezeiten:
-      radius_minuten: 5
+      radius_minuten: 0
       zeitpunkte:
         - zeit: "13:15"
           wochentage: [Mo, Di, Mi, Do, Fr]

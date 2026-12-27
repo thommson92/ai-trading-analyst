@@ -344,15 +344,15 @@ schaltet das ab und ist nur für eine Handvoll Symbole gedacht.
 
 Voraussetzung ist eine laufende, **manuell angemeldete** TWS mit aktiviertem
 API-Zugriff (Einstellungen → API → Settings → "Enable ActiveX and Socket
-Clients"). Zwei Punkte aus [ADR 0014](docs/adr/0014-ibkr-produktivintegration-freigegeben.md)
-gelten dabei verbindlich:
+Clients"). Dazu gilt ([ADR 0079](docs/adr/0079-tws-ohne-zweite-anwendung.md)):
 
 - **Die Client-ID muss frei sein.** Läuft an derselben TWS-Instanz eine
-  weitere Anwendung, braucht jede ihre eigene ID.
-- **"Read-Only API" nicht aktivieren**, solange eine andere Anwendung über
-  dieselbe TWS echte Orders überträgt — der Schalter gilt TWS-weit und würde
-  auch sie blockieren. Dass der Analyzer nur liest, ist in seinem Code
-  verankert, nicht in dieser Einstellung.
+  weitere Anwendung, braucht jede ihre eigene ID. Seit 2026-12-27 läuft dort
+  keine andere mehr.
+- **"Read-Only API" aktivieren.** Der Analyzer verbindet sich im Lesemodus;
+  der Schalter ist die zweite Sperre neben der im Code. Kommt wieder eine
+  Anwendung dazu, die über dieselbe TWS echte Orders überträgt, muss er aus
+  — er gilt TWS-weit.
 
 Ohne erreichbare TWS meldet der Provider einen klaren Fehler; erfundene oder
 zwischengespeicherte Kurse gibt es nicht.
