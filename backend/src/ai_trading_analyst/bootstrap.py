@@ -156,8 +156,9 @@ _logger = get_logger(__name__)
 def build_ruhezeiten(config: AppConfig) -> Ruhezeiten | None:
     """Die Fenster, in denen keine Anfrage an die TWS geht (ADR 0078).
 
-    ``None``, solange keine Zeitpunkte konfiguriert sind -- wer keine zweite
-    Anwendung an derselben TWS betreibt, soll keine Wartezeit erben.
+    ``None``, solange keine Zeitpunkte konfiguriert sind oder der Radius 0
+    ist -- wer keine zweite Anwendung an derselben TWS betreibt, soll keine
+    Wartezeit erben. Seit ADR 0079 ist das der ausgelieferte Stand.
 
     Die Zeitzone ist die des Marktes und nicht die des Servers: Der Inhaber
     pflegt seine Handelszeitpunkte in Boersenzeit, und die Sommerzeit der

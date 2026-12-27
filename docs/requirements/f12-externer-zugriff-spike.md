@@ -1,5 +1,11 @@
 # F12 — Sicherer Fernzugang zum Dashboard: Spike-Bericht
 
+> **Nachtrag 2026-12-27:** Die Trade Automation Toolbox läuft nicht mehr, und
+> „Read-Only API“ ist eingeschaltet
+> ([ADR 0079](../adr/0079-tws-ohne-zweite-anwendung.md)). Wo dieses Dokument
+> den Server als Handelsrechner mit Orderrecht einstuft (P3, SG1, O6), gilt
+> das nicht mehr — wer den Spike wieder aufnimmt, bewertet diese Punkte neu.
+
 - Status: **Spike abgeschlossen; am 2026-09-07 zurückgestellt.** Was das
   heißt und wo jemand anknüpft, steht in **Abschnitt 15** am Ende dieses
   Dokuments. Der abgeleitete Vorschlag steht in

@@ -912,9 +912,10 @@ class IbAsyncBarSource:
                 timeout=self._settings.connect_timeout_seconds,
                 # **Lesemodus (ADR 0079).** Ohne ihn fragt ib_async beim
                 # Aufbau offene und erledigte Orders ab. Bei eingeschaltetem
-                # "Read-Only API" lehnt die TWS das ab, und der Aufbau wartete
-                # auf Antworten, die nie kommen. Gebraucht werden die Orders
-                # hier nirgends -- dieses Modul liest nur Kurse.
+                # "Read-Only API" lehnt die TWS das ab, und jeder Aufbau wartete
+                # bis zum Timeout und protokollierte zwei irrefuehrende
+                # ERROR-Zeilen. Gebraucht werden die Orders hier nirgends --
+                # dieses Modul liest nur Kurse.
                 readonly=True,
             )
         except Exception as error:  # Systemgrenze: TWS nicht erreichbar

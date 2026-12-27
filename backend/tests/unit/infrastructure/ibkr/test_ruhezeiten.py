@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from ai_trading_analyst.bootstrap import build_ruhezeiten
 from ai_trading_analyst.config.loader import load_config
 from ai_trading_analyst.config.settings import (
+    AppConfig,
     RuhezeitenConfig,
     RuhezeitpunktConfig,
 )
@@ -395,7 +396,7 @@ class TestDieAusgelieferteKonfiguration:
     wieder genau den validierten Stand ergaebe.
     """
 
-    def _wieder_eingeschaltet(self) -> object:
+    def _wieder_eingeschaltet(self) -> AppConfig:
         basis = load_config().config
         ruhezeiten = basis.market_data.ibkr.ruhezeiten.model_copy(
             update={"radius_minuten": int(VALIDIERT.radius.total_seconds() // 60)}
@@ -408,11 +409,16 @@ class TestDieAusgelieferteKonfiguration:
     def test_die_datei_ergibt_heute_keine_sperre(self) -> None:
         assert build_ruhezeiten(load_config().config) is None
 
+    def test_der_abgeschaltete_radius_ist_null(self) -> None:
+        """Abgeschaltet ueber den Radius, nicht ueber geloeschte Zeitpunkte."""
+        ruhezeiten = load_config().config.market_data.ibkr.ruhezeiten
+        assert ruhezeiten.radius_minuten == 0
+        assert ruhezeiten.zeitpunkte
+
     def test_wieder_eingeschaltet_ergibt_sie_genau_den_validierten_stand(self) -> None:
-        gebaut = build_ruhezeiten(self._wieder_eingeschaltet())  # type: ignore[arg-type]
+        gebaut = build_ruhezeiten(self._wieder_eingeschaltet())
 
         assert gebaut is not None
-        assert gebaut.radius == VALIDIERT.radius
         assert gebaut.zeitzone == VALIDIERT.zeitzone
         assert set(gebaut.zeitpunkte) == set(VALIDIERT.zeitpunkte)
 
@@ -420,7 +426,7 @@ class TestDieAusgelieferteKonfiguration:
         """Zwischen 12:50 und 13:10 liegt die einzige Zeit, in der der
         Backfill ununterbrochen arbeitet. Ein Fenster dort verlaengerte den
         Lauf deutlich staerker als zehn Minuten (ADR 0078, Folgen)."""
-        gebaut = build_ruhezeiten(self._wieder_eingeschaltet())  # type: ignore[arg-type]
+        gebaut = build_ruhezeiten(self._wieder_eingeschaltet())
         assert gebaut is not None
 
         for minute in range(50, 60):

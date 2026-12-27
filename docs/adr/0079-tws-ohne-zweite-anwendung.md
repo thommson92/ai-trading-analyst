@@ -2,7 +2,8 @@
 
 - Status: Vorgeschlagen
 - Datum: 2026-12-27
-- Ergänzt: [ADR 0014](0014-ibkr-produktivintegration-freigegeben.md)
+- Ergänzt: [ADR 0014](0014-ibkr-produktivintegration-freigegeben.md); macht dessen
+  Vorgabe „Read-Only API nicht aktivieren“ (wie die aus ADR 0013) gegenstandslos
 - Setzt aus: [ADR 0078](0078-ruhezeiten-um-die-handelszeitpunkte.md)
 
 ## Kontext
@@ -27,10 +28,12 @@ dient nur noch diesem Programm.
 1. **Die Verbindung meldet sich im Lesemodus an** (`readonly=True` beim
    Verbindungsaufbau in `bar_source.py`). Ohne ihn fragt `ib_async` beim
    Aufbau offene und erledigte Orders ab. Bei eingeschaltetem „Read-Only API"
-   lehnt die TWS das ab, und der Aufbau wartet auf Antworten, die nicht kommen.
-   Gebraucht werden die Orders nirgends. Der Lesemodus ist auch bei
-   ausgeschaltetem Schalter richtig — er verzichtet nur auf diese Abfragen —,
-   die Reihenfolge von Deployment und TWS-Einstellung ist deshalb egal.
+   lehnt die TWS das ab; `ib_async` wartet dann je Abfrage bis zum
+   Verbindungs-Timeout (15 s), schreibt zwei ERROR-Zeilen „… orders request
+   timed out" und verbindet erst danach. Gebraucht werden die Orders nirgends.
+   Der Lesemodus ist auch bei ausgeschaltetem Schalter richtig — er verzichtet
+   nur auf diese Abfragen —, die Reihenfolge von Deployment und
+   TWS-Einstellung ist deshalb egal.
 
 2. **„Read-Only API" wird in der TWS eingeschaltet.** Die Beschränkung im
    Code bleibt die verbindliche; der Schalter ist die zweite Sperre, die auch

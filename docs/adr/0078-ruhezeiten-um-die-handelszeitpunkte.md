@@ -2,7 +2,7 @@
 
 - Status: Vorgeschlagen
 - Datum: 2026-10-09
-- Ergänzt: [ADR 0013](0013-ibkr-spike-koexistenz.md) und
+- Ergänzt: [ADR 0013](0013-interactive-brokers-kandidat-vorschlag.md) und
   [ADR 0014](0014-ibkr-produktivintegration-freigegeben.md)
 
 ## Kontext

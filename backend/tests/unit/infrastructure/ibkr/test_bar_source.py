@@ -439,7 +439,7 @@ class TestLesemodus:
     ``ib_async`` eine Verbindung aufbaut, sondern nur, was dieses Programm
     dabei **verlangt**. Ohne ``readonly=True`` fragt die Bibliothek beim
     Aufbau Orders ab; bei eingeschaltetem "Read-Only API" lehnt die TWS das
-    ab, und der Aufbau haengt.
+    ab, und jeder Aufbau wartet bis zum Timeout und protokolliert Fehler.
     """
 
     def test_die_verbindung_wird_lesend_aufgebaut(self, monkeypatch: pytest.MonkeyPatch) -> None:
