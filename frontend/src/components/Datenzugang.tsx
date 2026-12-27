@@ -51,7 +51,7 @@ const HOECHSTSTAND = 'ata-hoechster-stand';
  * nicht schreiben kann, und den gibt es hier nicht.
  */
 function pruefeRueckschritt(exportiertAm: string): string | null {
-  let bekannt: string | null = null;
+  let bekannt: string | null;
   try {
     bekannt = window.localStorage.getItem(HOECHSTSTAND);
     if (bekannt === null || exportiertAm > bekannt) {
