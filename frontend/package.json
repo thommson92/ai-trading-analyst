@@ -1,0 +1,40 @@
+{
+  "name": "ai-trading-analyst-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Web-Dashboard des AI Trading Analyst",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "lightweight-charts": "^5.2.1",
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "recharts": "^3.10.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@next/eslint-plugin-next": "^15.1.0",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.17.0",
+    "jsdom": "^27.0.1",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.18.0",
+    "vitest": "^3.2.7",
+    "wrangler": "^4.135.0"
+  },
+  "overrides": {
+    "postcss": "^8.5.23",
+    "js-yaml": "^4.3.2"
+  }
+}

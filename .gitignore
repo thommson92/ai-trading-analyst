@@ -24,19 +24,53 @@ build/
 node_modules/
 .next/
 out/
+out-verschluesselt/
 *.tsbuildinfo
 .eslintcache
 
 # --- Datenbank / Laufzeitartefakte ---
+# Mit fuehrendem Schraegstrich verankert -- ohne ihn traf "data/" jeden
+# gleichnamigen Ordner auf jeder Tiefe und hat dadurch die eingecheckten
+# Fixture-Daten unter backend/src/.../infrastructure/fixtures/data/
+# verschluckt, obwohl sie lokal (ungetrackt) vorhanden blieben und Tests
+# deshalb nur lokal, nie in CI, funktionierten.
 *.sqlite3
-data/
-artifacts/
-logs/
-backups/
+/data/
+/artifacts/
+/logs/
+/backups/
+# Der Datenbaum des externen Dashboards und sein Zustandsvermerk (ADR 0060).
+# **Das ist kein Aufraeumen, sondern eine Sicherheitszeile.** Dieses
+# Repository ist oeffentlich (ADR 0031). Unter var/ liegt in Stufe 1 der
+# vollstaendige Export im Klartext -- Berichte, Kursreihen, Watchlist -- und
+# in Stufe 2 immer noch die Zustandsdatei mit der Zuordnung von Pfad zu
+# opakem Dateinamen, also genau das, was die Verschluesselung der Namen
+# verbergen soll. Ein "git add -A" auf dem Server, und beides stuende
+# oeffentlich.
+/var/
 
 # --- Betriebssystem / Editor ---
+# Dateien wie "strategies 2.py": Doppelgaenger, die macOS beim Synchronisieren
+# neben das Original legt. Sie sind zweimal aufgetreten -- einmal unter
+# frontend/.next, wo sie die Typpruefung brachen, und einmal als 41 mitcommittete
+# Kopien von Domaenencode, Migrationen und ADRs. Die Migrationskopie war die
+# gefaehrlichste: 'alembic heads' meldete denselben Kopf zweimal.
+* [0-9].*
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
 !.vscode/extensions.json
+
+# Messergebnisse der Kalibrierung (ADR 0041, ADR 0045, ADR 0046). Sie
+# entstehen aus 'fundamental --output' und 'ratings --output', veralten mit
+# dem naechsten Lauf und gehoeren nicht in die Versionsverwaltung -- die ADRs
+# halten die abgeleiteten Schwellen fest, nicht die Rohdaten.
+#
+# Bei den Analystenvoten ist es mehr als Ordnung: Sie sind Finnhub-Daten, und
+# ADR 0017 L8 untersagt die Weitergabe an Dritte. Dieses Repository ist
+# oeffentlich. Eine Mess-CSV darin waere genau die Weitergabe, die ADR 0047
+# fuer die Telegram-Meldung sorgfaeltig ausschliesst.
+kalibrierung*.csv
+ratings*.csv
+*.messlauf.csv

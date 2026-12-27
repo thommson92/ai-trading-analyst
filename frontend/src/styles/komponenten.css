@@ -1,0 +1,878 @@
+/* Stile der wiederverwendbaren Bauteile (ADR 0063). Die Seiten selbst
+   stehen in globals.css; hier steht, was in jeder Ansicht gleich aussieht:
+   der Rahmen mit Seitenleiste und Kopfzeile, der Themenschalter. Weitere
+   Bauteile kommen mit ihren Phasen. */
+
+/* --- Rahmen ------------------------------------------------------------ */
+
+.rahmen {
+  /* Die Flaeche der Leiste liegt am Rahmen, nicht an der Leiste: Die ist
+     `sticky` und eine Bildschirmhoehe hoch -- auf einer langen Seite endete
+     ihr Hintergrund sonst mitten im Inhalt. */
+  background: linear-gradient(
+    to right,
+    var(--flaeche) 0 calc(var(--leiste-breite) - 1px),
+    var(--linie) calc(var(--leiste-breite) - 1px) var(--leiste-breite),
+    var(--grund) var(--leiste-breite)
+  );
+  display: grid;
+  grid-template-columns: var(--leiste-breite) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.rahmen-inhalt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kopfzeile {
+  align-items: center;
+  background: var(--flaeche);
+  border-bottom: 1px solid var(--linie);
+  display: flex;
+  gap: var(--abstand-3);
+  min-height: var(--kopfzeile-hoehe);
+  padding: var(--abstand-2) var(--abstand-4);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-leiste);
+}
+
+.kopfzeile-stand {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.menueknopf {
+  display: none;
+}
+
+/* --- Seitenleiste ------------------------------------------------------ */
+
+.seitenleiste {
+  background: var(--flaeche);
+  border-right: 1px solid var(--linie);
+  display: flex;
+  flex-direction: column;
+  gap: var(--abstand-4);
+  height: 100vh;
+  padding: var(--abstand-4);
+  position: sticky;
+  top: 0;
+}
+
+.seitenleiste-titel {
+  color: var(--schrift);
+  font-size: var(--schrift-l);
+  font-weight: 600;
+  margin: 0;
+  text-decoration: none;
+}
+
+.seitenleiste nav ul {
+  display: grid;
+  gap: var(--abstand-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.seitenleiste nav a {
+  border-radius: var(--radius-klein);
+  color: var(--gedaempft);
+  display: block;
+  padding: var(--abstand-2) var(--abstand-3);
+  text-decoration: none;
+}
+
+.seitenleiste nav a:hover {
+  background: var(--flaeche-erhoben);
+  color: var(--schrift);
+}
+
+.seitenleiste nav a[aria-current='page'] {
+  background: var(--akzent-flaeche);
+  color: var(--schrift);
+  font-weight: 600;
+}
+
+.seitenleiste-fuss {
+  color: var(--schwach);
+  font-size: var(--schrift-xs);
+  margin-top: auto;
+}
+
+.leiste-hintergrund {
+  display: none;
+}
+
+/* Unter 64rem klappt die Leiste ein und liegt auf Wunsch ueber dem Inhalt.
+   Ein DOM fuer beide Faelle: Der Menueknopf schaltet nur ein Attribut. */
+@media (max-width: 64rem) {
+  .rahmen {
+    background: var(--grund);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .menueknopf {
+    display: inline-flex;
+  }
+
+  /* Eingeklappt ist sie nicht nur verschoben, sondern unsichtbar: Sonst
+     bliebe sie in der Tab-Reihenfolge und im Baum des Vorlesers. Die
+     Sichtbarkeit wechselt verzoegert, damit das Einklappen noch zu sehen
+     ist. */
+  .seitenleiste {
+    box-shadow: var(--schatten);
+    height: 100dvh;
+    left: 0;
+    position: fixed;
+    top: 0;
+    transform: translateX(-100%);
+    transition:
+      transform 0.15s ease-out,
+      visibility 0s 0.15s;
+    visibility: hidden;
+    width: var(--leiste-breite);
+    z-index: var(--z-overlay);
+  }
+
+  .rahmen[data-leiste-offen='true'] .seitenleiste {
+    transform: none;
+    transition: transform 0.15s ease-out;
+    visibility: visible;
+  }
+
+  .rahmen[data-leiste-offen='true'] .leiste-hintergrund {
+    background: rgb(0 0 0 / 0.45);
+    border: none;
+    display: block;
+    inset: 0;
+    padding: 0;
+    position: fixed;
+    z-index: calc(var(--z-overlay) - 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seitenleiste {
+    transition: none;
+  }
+}
+
+/* --- Knoepfe im Rahmen ------------------------------------------------- */
+
+.knopf-leicht {
+  align-items: center;
+  background: var(--flaeche-erhoben);
+  border: 1px solid var(--linie);
+  border-radius: var(--radius-klein);
+  color: var(--schrift);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--schrift-s);
+  gap: var(--abstand-2);
+  padding: var(--abstand-1) var(--abstand-3);
+}
+
+.knopf-leicht:hover {
+  border-color: var(--gedaempft);
+}
+
+/* --- Karte --------------------------------------------------------------- */
+
+.karte {
+  background: var(--flaeche);
+  border: 1px solid var(--linie);
+  border-radius: var(--radius);
+  margin-bottom: var(--abstand-4);
+  padding: var(--abstand-4);
+}
+
+.karte-kopf {
+  align-items: center;
+  display: flex;
+  gap: var(--abstand-3);
+  justify-content: space-between;
+  margin-bottom: var(--abstand-3);
+}
+
+.karte-titel {
+  font-size: var(--schrift-l);
+  margin: 0;
+}
+
+/* --- Kennzahl ------------------------------------------------------------ */
+
+.kennzahlen-raster {
+  display: grid;
+  gap: var(--abstand-3);
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+.kennzahl {
+  background: var(--flaeche-erhoben);
+  border: 1px solid var(--linie);
+  border-radius: var(--radius-klein);
+  display: grid;
+  gap: var(--abstand-1);
+  min-width: 0;
+  padding: var(--abstand-3);
+}
+
+.kennzahl-label {
+  color: var(--gedaempft);
+  font-size: var(--schrift-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.kennzahl-wert {
+  font-size: var(--schrift-l);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.kennzahl-betont .kennzahl-wert {
+  color: var(--akzent);
+  font-size: var(--schrift-xl);
+}
+
+.kennzahl-hinweis {
+  color: var(--schwach);
+  font-size: var(--schrift-xs);
+}
+
+/* --- Badge --------------------------------------------------------------- */
+
+.badge {
+  border: 1px solid var(--linie);
+  border-radius: 999px;
+  display: inline-block;
+  font-size: var(--schrift-xs);
+  line-height: 1.6;
+  padding: 0 var(--abstand-2);
+  white-space: nowrap;
+}
+
+.badge-akzent {
+  border-color: var(--akzent);
+  color: var(--akzent);
+}
+
+.badge-gewinn {
+  border-color: var(--gewinn);
+  color: var(--gewinn);
+}
+
+.badge-verlust {
+  border-color: var(--verlust);
+  color: var(--verlust);
+}
+
+.badge-warnung {
+  border-color: var(--warnung);
+  color: var(--warnung);
+}
+
+.badge-info {
+  border-color: var(--info);
+  color: var(--info);
+}
+
+/* --- Aufklapper und Zustaende -------------------------------------------- */
+
+.aufklapper {
+  border: 1px solid var(--linie);
+  border-radius: var(--radius);
+  margin-bottom: var(--abstand-4);
+}
+
+.aufklapper summary {
+  color: var(--gedaempft);
+  cursor: pointer;
+  padding: var(--abstand-3) var(--abstand-4);
+}
+
+.aufklapper-inhalt {
+  padding: 0 var(--abstand-4) var(--abstand-4);
+}
+
+.zustand {
+  color: var(--gedaempft);
+}
+
+.zustand-fehler {
+  border-left: 3px solid var(--warnung);
+  color: var(--warnung);
+  padding-left: var(--abstand-3);
+}
+
+/* --- Tabelle mit Sortierung und Kartenmodus ------------------------------ */
+
+.tabelle-kasten {
+  overflow-x: auto;
+}
+
+.tabelle {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.tabelle th,
+.tabelle td {
+  border-bottom: 1px solid var(--linie);
+  padding: var(--abstand-2) var(--abstand-3);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tabelle thead th {
+  color: var(--gedaempft);
+  font-size: var(--schrift-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.tabelle tbody th {
+  font-weight: 600;
+}
+
+.tabelle .zahl {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabelle tr.gewaehlt td,
+.tabelle tr.gewaehlt th {
+  background: var(--akzent-flaeche);
+}
+
+.sortierknopf {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  text-transform: inherit;
+}
+
+.sortierpfeil {
+  color: var(--schwach);
+  margin-left: var(--abstand-1);
+}
+
+th[aria-sort] .sortierpfeil {
+  color: var(--akzent);
+}
+
+/* Unter 40rem wird jede Zeile zur Karte; die Ueberschrift kommt aus
+   data-label. Ein DOM, zwei Darstellungen (ADR 0063, Entscheidung 5). */
+@media (max-width: 40rem) {
+  .tabelle thead {
+    display: none;
+  }
+
+  .tabelle,
+  .tabelle tbody,
+  .tabelle tr {
+    display: block;
+  }
+
+  .tabelle tr {
+    background: var(--flaeche-erhoben);
+    border: 1px solid var(--linie);
+    border-radius: var(--radius-klein);
+    margin-bottom: var(--abstand-2);
+    padding: var(--abstand-2) var(--abstand-3);
+  }
+
+  .tabelle td,
+  .tabelle tbody th {
+    border: none;
+    display: grid;
+    gap: var(--abstand-3);
+    grid-template-columns: minmax(6rem, 40%) minmax(0, 1fr);
+    padding: var(--abstand-1) 0;
+    text-align: left;
+  }
+
+  .tabelle td::before,
+  .tabelle tbody th::before {
+    color: var(--gedaempft);
+    content: attr(data-label);
+    font-size: var(--schrift-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .tabelle .zahl {
+    text-align: left;
+  }
+}
+
+/* --- Kandidatenkarte ------------------------------------------------------ */
+
+.kandidatenraster {
+  display: grid;
+  gap: var(--abstand-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+}
+
+.kandidatenkarte {
+  background: var(--flaeche-erhoben);
+  border: 1px solid var(--linie);
+  border-radius: var(--radius);
+  display: grid;
+  gap: var(--abstand-3);
+  min-width: 0;
+  padding: var(--abstand-3) var(--abstand-4);
+}
+
+.kandidatenkarte-kopf {
+  align-items: baseline;
+  display: flex;
+  gap: var(--abstand-3);
+  justify-content: space-between;
+}
+
+.kandidatenkarte-symbol {
+  font-size: var(--schrift-xl);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.kandidatenkarte-name {
+  color: var(--gedaempft);
+  display: block;
+  font-size: var(--schrift-s);
+  overflow-wrap: anywhere;
+}
+
+.kandidatenkarte-kurs {
+  font-size: var(--schrift-l);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kandidatenkarte-reihe {
+  display: grid;
+  gap: var(--abstand-2);
+}
+
+.kandidatenkarte-zweite {
+  align-items: center;
+  border-top: 1px solid var(--linie);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abstand-2) var(--abstand-4);
+  padding-top: var(--abstand-3);
+}
+
+.kandidatenkarte-fuss {
+  display: flex;
+  gap: var(--abstand-4);
+  font-size: var(--schrift-s);
+}
+
+.hinweis {
+  display: grid;
+  gap: var(--abstand-1);
+  min-width: 0;
+}
+
+.hinweis-label {
+  color: var(--gedaempft);
+  font-size: var(--schrift-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.hinweis-wert {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abstand-1) var(--abstand-2);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.score {
+  align-items: center;
+  display: inline-grid;
+  gap: 0 var(--abstand-2);
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
+}
+
+.score-label {
+  color: var(--gedaempft);
+  font-size: var(--schrift-xs);
+}
+
+.score-wert {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.score-balken {
+  background: var(--linie);
+  border-radius: 999px;
+  display: block;
+  grid-column: 1 / -1;
+  height: 0.3rem;
+  overflow: hidden;
+  width: 6rem;
+}
+
+.score-fuellung {
+  background: var(--akzent);
+  display: block;
+  height: 100%;
+}
+
+.signalbuchstaben {
+  display: inline-flex;
+  gap: var(--abstand-1);
+}
+
+.signalbuchstabe {
+  background: var(--akzent-flaeche);
+  border-radius: var(--radius-klein);
+  color: var(--akzent);
+  cursor: help;
+  font-family: var(--mono);
+  font-size: var(--schrift-s);
+  font-weight: 700;
+  padding: 0 0.35rem;
+}
+
+/* --- Suchzeile ------------------------------------------------------------ */
+
+.suchzeile {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abstand-3);
+  margin-bottom: var(--abstand-3);
+}
+
+.suchzeile input {
+  background: var(--grund);
+  border: 1px solid var(--linie);
+  border-radius: var(--radius-klein);
+  color: var(--schrift);
+  font: inherit;
+  min-width: 14rem;
+  padding: var(--abstand-2) var(--abstand-3);
+}
+
+/* --- Kandidatenbericht ------------------------------------------------------- */
+
+.berichtskopf {
+  background: var(--flaeche);
+  border: 1px solid var(--linie);
+  border-radius: var(--radius);
+  display: grid;
+  gap: var(--abstand-4);
+  margin-bottom: var(--abstand-4);
+  padding: var(--abstand-4);
+}
+
+.berichtskopf-zeile {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abstand-3);
+  justify-content: space-between;
+}
+
+.berichtskopf-symbol {
+  font-size: 2rem;
+  margin: 0;
+}
+
+.berichtskopf-name {
+  color: var(--gedaempft);
+  margin: 0;
+}
+
+.berichtskopf-kurs {
+  font-size: var(--schrift-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.berichtskopf-reihe {
+  display: grid;
+  gap: var(--abstand-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+
+.berichtskopf-zweite {
+  align-items: center;
+  border-top: 1px solid var(--linie);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abstand-2) var(--abstand-4);
+  padding-top: var(--abstand-3);
+}
+
+.reiter {
+  border-bottom: 1px solid var(--linie);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abstand-1);
+  margin-bottom: var(--abstand-4);
+  overflow-x: auto;
+}
+
+.reiter button {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--gedaempft);
+  cursor: pointer;
+  font: inherit;
+  padding: var(--abstand-2) var(--abstand-3);
+  white-space: nowrap;
+}
+
+.reiter button[aria-selected='true'] {
+  border-bottom-color: var(--akzent);
+  color: var(--schrift);
+}
+
+.reiter-zusatz {
+  background: var(--akzent-flaeche);
+  border-radius: 999px;
+  font-size: var(--schrift-xs);
+  margin-left: var(--abstand-2);
+  padding: 0 var(--abstand-2);
+}
+
+.reiterinhalt {
+  overflow-x: visible;
+}
+
+.zweispaltig {
+  display: grid;
+  gap: var(--abstand-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+
+.zweispaltig > .karte {
+  min-width: 0;
+}
+
+.fliesstext {
+  line-height: 1.6;
+  max-width: 70ch;
+}
+
+.signalliste {
+  display: grid;
+  gap: var(--abstand-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.votenbalken {
+  border-radius: 999px;
+  display: flex;
+  height: 0.6rem;
+  margin-bottom: var(--abstand-3);
+  overflow: hidden;
+}
+
+.votenbalken span {
+  display: block;
+  height: 100%;
+}
+
+.putkarte {
+  background: var(--flaeche-erhoben);
+}
+
+.adresse {
+  color: var(--schwach);
+  font-family: var(--mono);
+  font-size: var(--schrift-xs);
+  overflow-wrap: anywhere;
+}
+
+/* --- Einzelaktie und Chart -------------------------------------------------- */
+
+.aktienkopf {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abstand-3);
+  justify-content: space-between;
+  margin-bottom: var(--abstand-4);
+}
+
+.aktienkopf h1 {
+  margin: 0;
+}
+
+.kerzenchart {
+  border: 1px solid var(--linie);
+  border-radius: var(--radius-klein);
+  height: 30rem;
+  max-height: 70vh;
+  min-height: 18rem;
+  overflow: hidden;
+  width: 100%;
+}
+
+.auswahl {
+  align-items: center;
+  color: var(--gedaempft);
+  display: flex;
+  font-size: var(--schrift-s);
+  gap: var(--abstand-2);
+}
+
+.auswahl select {
+  background: var(--grund);
+  border: 1px solid var(--linie);
+  border-radius: var(--radius-klein);
+  color: var(--schrift);
+  font: inherit;
+  padding: var(--abstand-1) var(--abstand-2);
+}
+
+.episodenkarte {
+  background: var(--flaeche-erhoben);
+  border: 1px solid var(--akzent);
+  border-radius: var(--radius);
+  display: grid;
+  gap: var(--abstand-3);
+  margin-top: var(--abstand-3);
+  padding: var(--abstand-3) var(--abstand-4);
+}
+
+.episodenkarte-kopf {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abstand-3);
+  justify-content: space-between;
+}
+
+.episodenkarte-knoepfe,
+.horizontwahl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abstand-2);
+}
+
+.knopf-leicht.aktiv {
+  border-color: var(--akzent);
+  color: var(--akzent);
+}
+
+.knopf-leicht:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+@media (max-width: 40rem) {
+  .kerzenchart {
+    height: 22rem;
+  }
+}
+
+/* --- Backtest-Explorer ----------------------------------------------------- */
+
+.filterzeile {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--abstand-3) var(--abstand-4);
+  margin-bottom: var(--abstand-3);
+}
+
+.filterzeile label {
+  color: var(--gedaempft);
+  display: grid;
+  font-size: var(--schrift-xs);
+  gap: var(--abstand-1);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.filterzeile label.schalter {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  gap: var(--abstand-2);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--schrift-s);
+}
+
+.filterzeile select,
+.filterzeile input {
+  background: var(--grund);
+  border: 1px solid var(--linie);
+  border-radius: var(--radius-klein);
+  color: var(--schrift);
+  font: inherit;
+  padding: var(--abstand-1) var(--abstand-2);
+}
+
+.quartalsliste {
+  display: grid;
+  gap: var(--abstand-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.quartalsliste li {
+  align-items: center;
+  display: grid;
+  gap: var(--abstand-3);
+  grid-template-columns: 5rem minmax(0, 1fr) 7rem;
+}
+
+.quartalsbalken {
+  background: var(--linie);
+  border-radius: 999px;
+  display: block;
+  height: 0.5rem;
+  overflow: hidden;
+}
+
+.quartalsbalken span {
+  background: var(--gewinn);
+  display: block;
+  height: 100%;
+}
+
+/* Die Jahresverlaeufe im Fundamental-Reiter (ADR 0067). Ein Bild je Einheit,
+   nebeneinander, wo Platz ist -- auf dem Smartphone untereinander. */
+.jahresverlaeufe {
+  display: grid;
+  gap: var(--abstand-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  margin-top: var(--abstand-4);
+}
+
+.jahresverlauf {
+  margin: 0;
+  min-width: 0;
+}
+
+.jahresverlauf figcaption {
+  color: var(--schrift);
+  font-size: var(--schrift-s);
+  font-weight: 600;
+  margin-bottom: var(--abstand-2);
+}

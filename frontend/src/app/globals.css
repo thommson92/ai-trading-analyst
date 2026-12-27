@@ -1,0 +1,406 @@
+/* Grundlagen und Seitenstile des Dashboards. Die Tokens stehen in
+   styles/tokens.css, die wiederverwendbaren Bauteile in
+   styles/komponenten.css (ADR 0063). Responsiv ueber Fluss und Grid, wie
+   Doc 10, Paragraph 6.15 es verlangt. */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--grund);
+  color: var(--schrift);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  margin: 0 auto;
+  max-width: var(--inhalt-max);
+  min-width: 0;
+  padding: var(--abstand-6) var(--abstand-4) var(--abstand-8);
+  width: 100%;
+}
+
+@media (max-width: 40rem) {
+  main {
+    padding: var(--abstand-4) var(--abstand-3) var(--abstand-8);
+  }
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin: 0 0 1.5rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin: 2rem 0 0.75rem;
+}
+
+a {
+  color: var(--akzent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--akzent);
+  outline-offset: 2px;
+}
+
+.kennzahlen {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  margin: 0;
+}
+
+.kennzahlen > div {
+  background: var(--flaeche);
+  border: 1px solid var(--linie);
+  border-radius: 0.4rem;
+  padding: 0.6rem 0.8rem;
+}
+
+.kennzahlen dt {
+  color: var(--gedaempft);
+  font-size: 0.8rem;
+}
+
+.kennzahlen dd {
+  font-size: 1.15rem;
+  margin: 0.15rem 0 0;
+}
+
+.warnungen {
+  color: var(--warnung);
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.warnungen .keine {
+  color: var(--gedaempft);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--linie);
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+}
+
+th {
+  color: var(--gedaempft);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+td.zahl,
+th.zahl {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.herkunft {
+  color: var(--gedaempft);
+  font-size: 0.85rem;
+}
+
+.abschnitt {
+  border-top: 1px solid var(--linie);
+  padding-top: 0.75rem;
+}
+
+.abschnitt h3 {
+  font-size: 0.95rem;
+  margin: 0.5rem 0;
+}
+
+.fehlt {
+  color: var(--gedaempft);
+}
+
+.vorbehalt {
+  color: var(--warnung);
+  font-size: 0.9rem;
+  margin: 0.25rem 0;
+}
+
+.felder {
+  display: grid;
+  gap: 0.25rem 1rem;
+  grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
+  margin: 0;
+}
+
+.felder > div {
+  display: contents;
+}
+
+.felder dt {
+  color: var(--gedaempft);
+  font-size: 0.85rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.felder dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Verschachtelte Felder ruecken ein, damit die Ebene erkennbar bleibt. */
+.felder .felder,
+.liste .felder {
+  border-left: 2px solid var(--linie);
+  padding-left: 0.6rem;
+}
+
+.liste {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+@media (max-width: 40rem) {
+  .felder {
+    grid-template-columns: 1fr;
+  }
+
+  .felder > div {
+    display: block;
+    margin-bottom: 0.4rem;
+  }
+}
+
+p[role='alert'] {
+  border-left: 3px solid var(--warnung);
+  color: var(--warnung);
+  padding-left: 0.8rem;
+}
+
+/* --- Backtest-Ansichten (ADR 0058) ------------------------------------- */
+
+/* Der Modellhinweis steht ueber den Zahlen und nicht darunter: Jede Praemie
+   des Optionsbacktests ist gerechnet, und wer die Zahlen liest, muss das
+   wissen, bevor er sie liest. */
+.modellhinweis {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--warnung);
+  background: var(--flaeche);
+  color: var(--gedaempft);
+}
+
+.annahmen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1.5rem;
+}
+
+.annahmen div {
+  border-top: 1px solid var(--linie);
+  min-width: 0;
+  padding-top: 0.35rem;
+}
+
+.annahmen dt,
+.annahmen dd {
+  overflow-wrap: anywhere;
+}
+
+.annahmen dt {
+  color: var(--gedaempft);
+  font-size: 0.85rem;
+}
+
+.annahmen dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.blockhinweis {
+  color: var(--gedaempft);
+  margin: 0 0 0.75rem;
+}
+
+/* Keine Grundlage sieht anders aus als eine schlechte Zahl -- sonst liest
+   sich "zu wenig Daten" wie ein Ergebnis. */
+.ohne-grundlage {
+  color: var(--gedaempft);
+  font-style: italic;
+  margin: 0 0 1rem;
+}
+
+table.varianten,
+table.kombinationen,
+table.signalbacktest,
+.tradeliste table,
+table.aktienvergleich {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 1.5rem;
+}
+
+table.varianten caption {
+  text-align: left;
+  color: var(--gedaempft);
+  padding-bottom: 0.35rem;
+}
+
+table.varianten th,
+table.varianten td,
+table.kombinationen th,
+table.kombinationen td,
+table.signalbacktest th,
+table.signalbacktest td,
+.tradeliste th,
+.tradeliste td,
+table.aktienvergleich th,
+table.aktienvergleich td {
+  border-bottom: 1px solid var(--linie);
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+}
+
+.zahl {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ausgang {
+  color: var(--gedaempft);
+  font-size: 0.85rem;
+}
+
+.chart {
+  margin-bottom: 1.5rem;
+}
+
+.chartlegende {
+  color: var(--gedaempft);
+  font-size: 0.9rem;
+  margin: 0 0 0.5rem;
+}
+
+.verteilungen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.verteilung {
+  margin: 0;
+  min-width: 0;
+}
+
+.verteilung figcaption {
+  color: var(--gedaempft);
+  font-size: 0.9rem;
+  padding-bottom: 0.25rem;
+}
+
+/* Breite Tabellen scrollen in ihrem eigenen Kasten, damit die Seite selbst
+   nie seitwaerts laeuft. Die Backtest-Tabellen behalten darin ihre
+   natuerliche Breite: Ohne `min-width` quetschte `width: 100%` erst jede
+   Spalte auf ihr Minimum zusammen, und gescrollt wuerde erst danach. Die
+   schmalen Listen (Berichtsliste) duerfen dagegen umbrechen -- auf dem
+   Telefon passen sie so ohne Scrollen. */
+.reiterinhalt,
+.breit {
+  overflow-x: auto;
+}
+
+table.signalbacktest,
+table.kombinationen,
+table.aktienvergleich,
+.tradeliste table {
+  min-width: max-content;
+}
+
+.tradeliste summary {
+  cursor: pointer;
+  color: var(--gedaempft);
+  margin-bottom: 0.5rem;
+}
+
+.reiter {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--linie);
+  margin-bottom: 1rem;
+}
+
+.reiter button {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--gedaempft);
+  cursor: pointer;
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+}
+
+.reiter button[aria-selected='true'] {
+  border-bottom-color: var(--schrift);
+  color: var(--schrift);
+}
+
+/* Eine Zeile ohne belastbare Stichprobe steht am Ende der Rangliste und
+   sieht gedaempft aus: Sie hat keine Zahl, nicht eine schlechte. */
+tr.duenn td,
+tr.duenn th,
+tr.duenn a {
+  color: var(--gedaempft);
+}
+
+/* Der Stand des Datenbaums ausserhalb des Servers (ADR 0060). Er steht in
+   der Kopfzeile ueber jeder Ansicht: Ein alter Stand muss alt aussehen. */
+.stand {
+  margin: 0;
+  color: var(--gedaempft);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.zugang {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 22rem;
+}
+
+.zugang input,
+.zugang button {
+  padding: 0.5rem;
+  border: 1px solid var(--linie);
+  border-radius: 0.3rem;
+  background: var(--grund);
+  color: var(--schrift);
+  font: inherit;
+}
+
+.zugang button {
+  background: var(--flaeche);
+  cursor: pointer;
+}
+
+.zugang button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.gedaempft {
+  color: var(--gedaempft);
+  font-size: 0.85rem;
+}
+
+.fehler {
+  color: var(--warnung);
+}

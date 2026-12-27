@@ -1,0 +1,159 @@
+[project]
+name = "ai-trading-analyst"
+version = "0.1.0"
+description = "KI-gestuetztes Trading-Analyse-System fuer Long-Swing-Trades"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "pydantic>=2.7,<3",
+    "pydantic-settings>=2.3,<3",
+    "PyYAML>=6.0,<7",
+    "fastapi>=0.115,<1",
+    # Ohne das Extra "standard": Es zieht uvloop nach, und uvloop gibt es
+    # fuer Windows nicht -- die Anwendung laeuft aber genau dort, auf
+    # demselben Server wie die TWS. pip-compile loest die Lock-Datei auf
+    # einem Rechner auf und verliert dabei den Plattform-Marker von uvloop,
+    # sodass die Installation unter Windows scheitert statt das Paket zu
+    # ueberspringen. Die uebrigen Bestandteile des Extras (httptools,
+    # watchfiles, websockets) sind fuer den Betrieb nicht noetig.
+    "uvicorn>=0.30,<1",
+    "SQLAlchemy>=2.0,<3",
+    "alembic>=1.13,<2",
+    "psycopg[binary]>=3.2,<4",
+    # Offizielle TWS-API von Interactive Brokers, gekapselt von ib_async
+    # (gepflegter Nachfolger von ib_insync). Freigegeben in ADR 0014.
+    "ib_async>=1.0,<2",
+    # Windows liefert keine System-Zeitzonendatenbank; ohne dieses Paket
+    # scheitert dort jede ZoneInfo("America/New_York") -- im IBKR-Spike auf
+    # dem Zielserver aufgetreten (REPORT.md, Frage 3).
+    "tzdata>=2024.1",
+    # HTTP-Client fuer den Finnhub-Adapter (ADR 0017, ADR 0020). Bisher nur
+    # dev-Abhaengigkeit fuer den FastAPI-TestClient -- jetzt auch zur
+    # Laufzeit gebraucht.
+    "httpx>=0.27,<1",
+    # Offizielles SDK fuer den Research Agent (ADR 0021, ADR 0022). Der
+    # Web-Search-/Web-Fetch-Werkzeugzyklus (Mehrrundenantworten,
+    # "pause_turn"-Fortsetzung, verschluesselte Zitatbloecke) waere ueber
+    # rohes httpx fehleranfaellig nachzubauen -- anders als beim einzelnen
+    # GET-Aufruf des Finnhub-Adapters.
+    "anthropic>=0.100,<1",
+    # AES-256-GCM fuer den verschluesselten Datenbaum des externen Dashboards
+    # (ADR 0060, Stufe 2). Die Standardbibliothek kann PBKDF2 und HMAC, aber
+    # keine authentifizierte Verschluesselung -- und eine selbstgebaute waere
+    # genau die Sorte Code, die man nicht selbst baut. Die Gegenseite im
+    # Browser ist WebCrypto und braucht keine Bibliothek.
+    #
+    # **Untergrenze 50, nicht 43.** Der erste Wurf hier lautete ">=43,<47" und
+    # loeste damit 46.0.7 auf -- eine Fassung mit sechs bekannten
+    # Schwachstellen, die der Audit-Lauf der CI gemeldet hat. Der zweite
+    # Versuch, ">=49", war immer noch zu niedrig: 49.0.0 traegt
+    # PYSEC-2026-3552, und behoben ist das erst in 50.0.0. Bei einer
+    # Bibliothek, die genau die Verschluesselung dieses Datenbaums traegt,
+    # faengt der zulaessige Bereich deshalb oberhalb *aller* bekannten
+    # Behebungen an -- gegengeprueft mit ``pip-audit``, nicht geschaetzt.
+    "cryptography>=50,<51",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.0.3,<10",
+    "pytest-cov>=5.0,<7",
+    "ruff>=0.5,<1",
+    "mypy>=1.10,<2",
+    "types-PyYAML>=6.0,<7",
+]
+# Die Lock-Dateien werden mit "uv pip compile --universal" erzeugt (ADR 0015).
+# uv ist ein eigenstaendiges Programm und keine Python-Abhaengigkeit dieses
+# Projekts -- deshalb steht hier kein Extra mehr dafuer. Installation z. B.
+# mit "brew install uv" oder "pipx install uv".
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ai_trading_analyst = ["infrastructure/fixtures/data/**/*.json"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle
+    "F",    # pyflakes
+    "I",    # isort
+    "N",    # pep8-naming
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "A",    # flake8-builtins
+    "C4",   # flake8-comprehensions
+    "DTZ",  # flake8-datetimez -- keine naiven Zeitstempel
+    "RUF",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPIs Depends(...)/Query(...) in Funktions-Defaults sind das idiomatische
+# Dependency-Injection-Muster, kein Bug (B008 waere sonst ein Dauer-Fehlalarm).
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+disallow_any_unimported = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+
+# ib_async ist nicht durchgaengig typannotiert. Die Ausnahme gilt bewusst nur
+# fuer die Bibliothek selbst -- der eigene Adapter darum herum bleibt strikt
+# geprueft.
+[[tool.mypy.overrides]]
+module = "ib_async.*"
+ignore_missing_imports = true
+follow_untyped_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q --strict-markers"
+markers = [
+    "architecture: prueft die Schichtgrenzen aus Doc 10 Paragraph 9",
+]
+# Eine Warnung ist ein Befund, kein Rauschen. Der Auditbericht vom 2026-08-31
+# fuehrte die eine bestehende als "vorbestehend, harmlos" -- und genau so
+# unauffaellig waere die naechste untergegangen. Deshalb bricht jede Warnung
+# den Lauf, und was stehen bleiben soll, steht hier mit Grund und Ablaufdatum.
+filterwarnings = [
+    "error",
+    # starlette.testclient meldet die Umstellung auf httpx2. Ausgeloest beim
+    # blossen Import von fastapi.testclient, also von keiner eigenen Zeile
+    # erreichbar; sie verschwindet, wenn FastAPI nachzieht. Bis dahin: bekannt,
+    # benannt, nicht blockierend. Naechste Pruefung im Pflegeturnus (Doc 14).
+    # Die Klasse steht ausgeschrieben da, weil sie **nicht** von
+    # DeprecationWarning erbt -- mit der Oberklasse griff der Filter nicht.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+    # Warnungen aus dem Aufraeumer. Sie entstehen, wann die
+    # Speicherbereinigung laeuft, und werden deshalb einem beliebigen gerade
+    # laufenden Test angelastet -- ueber zwei Laeufe hinweg jedes Mal einem
+    # anderen. Als Fehler waeren sie kein Befund, sondern eine Wackelquelle.
+    #
+    # **Was hier stehen bleibt, ist ein offener Punkt und kein Testartefakt.**
+    # Der verbliebene Verursacher ist Produktivcode:
+    # ``_ensure_event_loop_exists`` (ibkr/bar_source.py) legt je Thread einen
+    # Event-Loop an, und ``close()`` trennt nur die TWS-Verbindung, schliesst
+    # ihn aber nicht. Unter FastAPI, wo synchrone Endpunkte in wechselnden
+    # Worker-Threads laufen, bleibt so je Thread ein Loop liegen. Vorbestehend,
+    # durch die Zahl der Worker begrenzt und deshalb nicht dringend -- aber
+    # nicht abgestellt. Wer diesen Filter entfernen will, faengt dort an.
+    #
+    # Der grosse Verursacher davor **ist** abgestellt: nicht geschlossene
+    # Datenbank-Engines; ``main`` schliesst sie jetzt selbst.
+    "ignore::pytest.PytestUnraisableExceptionWarning",
+]

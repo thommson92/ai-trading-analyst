@@ -1,0 +1,3094 @@
+{
+  "backtest": [
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 5,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 10,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 20,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        }
+      ],
+      "signal_types": [
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS",
+        "RSI_OVERSOLD"
+      ]
+    },
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "LOW_SAMPLE",
+          "deduplicated_event_count": 14,
+          "drawdown": 0.02148941,
+          "held_above_entry_rate": 0.35714286,
+          "hit_rate": 0.78571429,
+          "horizon": 5,
+          "max_loss": -0.01069948,
+          "mean_return": 0.01372628,
+          "median_return": 0.00713568,
+          "raw_event_count": 16
+        },
+        {
+          "confidence": "LOW_SAMPLE",
+          "deduplicated_event_count": 14,
+          "drawdown": 0.11795971,
+          "held_above_entry_rate": 0.14285714,
+          "hit_rate": 0.5,
+          "horizon": 10,
+          "max_loss": -0.10800618,
+          "mean_return": 0.00718284,
+          "median_return": 0.00085835,
+          "raw_event_count": 16
+        },
+        {
+          "confidence": "LOW_SAMPLE",
+          "deduplicated_event_count": 13,
+          "drawdown": 0.11795971,
+          "held_above_entry_rate": 0.15384615,
+          "hit_rate": 0.61538462,
+          "horizon": 20,
+          "max_loss": -0.10800618,
+          "mean_return": 0.01921319,
+          "median_return": 0.01837105,
+          "raw_event_count": 16
+        }
+      ],
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ]
+    },
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 5,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 10,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 20,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        }
+      ],
+      "signal_types": [
+        "EMA5_EMA20_CROSS",
+        "RSI_CROSS",
+        "RSI_OVERSOLD"
+      ]
+    },
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 5,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 10,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 20,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        }
+      ],
+      "signal_types": [
+        "EMA5_EMA20_CROSS",
+        "NO_RECENT_EMA_DOWNCROSS",
+        "RSI_CROSS"
+      ]
+    },
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 5,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 10,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 20,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        }
+      ],
+      "signal_types": [
+        "EMA5_EMA20_CROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_OVERSOLD"
+      ]
+    },
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 5,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 3
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 10,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 3
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 20,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 3
+        }
+      ],
+      "signal_types": [
+        "EMA5_EMA20_CROSS",
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT"
+      ]
+    },
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 5,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 10,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 20,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        }
+      ],
+      "signal_types": [
+        "EMA5_EMA20_CROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS",
+        "RSI_OVERSOLD"
+      ]
+    },
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 2,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 5,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 8
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 2,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 10,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 8
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 2,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 20,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 8
+        }
+      ],
+      "signal_types": [
+        "EMA5_EMA20_CROSS",
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ]
+    },
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 2,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 5,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 2
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 2,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 10,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 2
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 2,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 20,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 2
+        }
+      ],
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS",
+        "RSI_OVERSOLD"
+      ]
+    },
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 5,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 10,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 20,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        }
+      ],
+      "signal_types": [
+        "EMA5_EMA20_CROSS",
+        "NO_RECENT_EMA_DOWNCROSS",
+        "RSI_CROSS",
+        "RSI_OVERSOLD"
+      ]
+    },
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 5,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 10,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 20,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        }
+      ],
+      "signal_types": [
+        "EMA5_EMA20_CROSS",
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_OVERSOLD"
+      ]
+    },
+    {
+      "history_end": "2026-09-01T09:30:00-04:00",
+      "history_start": "2025-01-02T09:30:00-05:00",
+      "horizons": [
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 5,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 10,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        },
+        {
+          "confidence": "INSUFFICIENT_DATA",
+          "deduplicated_event_count": 0,
+          "drawdown": null,
+          "held_above_entry_rate": null,
+          "hit_rate": null,
+          "horizon": 20,
+          "max_loss": null,
+          "mean_return": null,
+          "median_return": null,
+          "raw_event_count": 0
+        }
+      ],
+      "signal_types": [
+        "EMA5_EMA20_CROSS",
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS",
+        "RSI_OVERSOLD"
+      ]
+    }
+  ],
+  "bars": 10794,
+  "candles": 830,
+  "episodes": [
+    {
+      "entry_at": "2025-07-17T09:30:00-04:00",
+      "entry_close": 211.22,
+      "horizons": [
+        {
+          "drawdown": 0.0054919,
+          "held_above_entry": false,
+          "horizon": 5,
+          "max_loss": -0.0054919,
+          "return_pct": 0.00629675
+        },
+        {
+          "drawdown": 0.0054919,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.0054919,
+          "return_pct": 0.01590758
+        },
+        {
+          "drawdown": 0.02591108,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.01041568,
+          "return_pct": -0.00932677
+        }
+      ],
+      "last_trigger_at": "2025-07-17T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 1
+    },
+    {
+      "entry_at": "2025-08-06T09:30:00-04:00",
+      "entry_close": 214.26,
+      "horizons": [
+        {
+          "drawdown": 0.0047139,
+          "held_above_entry": false,
+          "horizon": 5,
+          "max_loss": -0.0047139,
+          "return_pct": 0.0705218
+        },
+        {
+          "drawdown": 0.01019386,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.0047139,
+          "return_pct": 0.0871838
+        },
+        {
+          "drawdown": 0.02884451,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.0047139,
+          "return_pct": 0.05754691
+        }
+      ],
+      "last_trigger_at": "2025-08-07T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS",
+        "RSI_OVERSOLD"
+      ],
+      "trigger_count": 2
+    },
+    {
+      "entry_at": "2025-09-03T09:30:00-04:00",
+      "entry_close": 236.96,
+      "horizons": [
+        {
+          "drawdown": 0.00608017,
+          "held_above_entry": true,
+          "horizon": 5,
+          "max_loss": 0.00029541,
+          "return_pct": 0.01143653
+        },
+        {
+          "drawdown": 0.05298068,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.04199021,
+          "return_pct": -0.04199021
+        },
+        {
+          "drawdown": 0.05394018,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.04296084,
+          "return_pct": 0.01080351
+        }
+      ],
+      "last_trigger_at": "2025-09-03T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 1
+    },
+    {
+      "entry_at": "2025-09-15T09:30:00-04:00",
+      "entry_close": 236.43,
+      "horizons": [
+        {
+          "drawdown": 0.0046811,
+          "held_above_entry": true,
+          "horizon": 5,
+          "max_loss": 0.00139576,
+          "return_pct": 0.01065855
+        },
+        {
+          "drawdown": 0.00697228,
+          "held_above_entry": true,
+          "horizon": 10,
+          "max_loss": 0.00139576,
+          "return_pct": 0.07367931
+        },
+        {
+          "drawdown": 0.01683002,
+          "held_above_entry": true,
+          "horizon": 20,
+          "max_loss": 0.00139576,
+          "return_pct": 0.07236814
+        }
+      ],
+      "last_trigger_at": "2025-09-15T09:30:00-04:00",
+      "signal_types": [
+        "EMA5_EMA20_CROSS",
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 1
+    },
+    {
+      "entry_at": "2025-10-17T09:30:00-04:00",
+      "entry_close": 250.62,
+      "horizons": [
+        {
+          "drawdown": 0.00216895,
+          "held_above_entry": true,
+          "horizon": 5,
+          "max_loss": 0.00670338,
+          "return_pct": 0.04875908
+        },
+        {
+          "drawdown": 0.0211602,
+          "held_above_entry": true,
+          "horizon": 10,
+          "max_loss": 0.00670338,
+          "return_pct": 0.0496369
+        },
+        {
+          "drawdown": 0.0211602,
+          "held_above_entry": true,
+          "horizon": 20,
+          "max_loss": 0.00670338,
+          "return_pct": 0.0878222
+        }
+      ],
+      "last_trigger_at": "2025-10-20T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 2
+    },
+    {
+      "entry_at": "2025-11-21T09:30:00-05:00",
+      "entry_close": 271.11,
+      "horizons": [
+        {
+          "drawdown": 0.00777611,
+          "held_above_entry": true,
+          "horizon": 5,
+          "max_loss": 0.00143853,
+          "return_pct": 0.02131976
+        },
+        {
+          "drawdown": 0.00777611,
+          "held_above_entry": true,
+          "horizon": 10,
+          "max_loss": 0.00143853,
+          "return_pct": 0.04503707
+        },
+        {
+          "drawdown": 0.03175768,
+          "held_above_entry": true,
+          "horizon": 20,
+          "max_loss": 0.00143853,
+          "return_pct": 0.0252665
+        }
+      ],
+      "last_trigger_at": "2025-11-24T09:30:00-05:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 2
+    },
+    {
+      "entry_at": "2025-12-24T09:30:00-05:00",
+      "entry_close": 274.89,
+      "horizons": [
+        {
+          "drawdown": 0.00774855,
+          "held_above_entry": false,
+          "horizon": 5,
+          "max_loss": -0.00774855,
+          "return_pct": -0.00774855
+        },
+        {
+          "drawdown": 0.01731602,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.01731602,
+          "return_pct": -0.01422387
+        },
+        {
+          "drawdown": 0.06449853,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.06449853,
+          "return_pct": -0.05660446
+        }
+      ],
+      "last_trigger_at": "2025-12-26T09:30:00-05:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 2
+    },
+    {
+      "entry_at": "2026-01-26T09:30:00-05:00",
+      "entry_close": 254.66,
+      "horizons": [
+        {
+          "drawdown": 0.02235001,
+          "held_above_entry": true,
+          "horizon": 5,
+          "max_loss": 0.00141365,
+          "return_pct": 0.00698971
+        },
+        {
+          "drawdown": 0.02353843,
+          "held_above_entry": true,
+          "horizon": 10,
+          "max_loss": 0.00019634,
+          "return_pct": 0.03640148
+        },
+        {
+          "drawdown": 0.02353843,
+          "held_above_entry": true,
+          "horizon": 20,
+          "max_loss": 0.00019634,
+          "return_pct": 0.06750177
+        }
+      ],
+      "last_trigger_at": "2026-01-29T09:30:00-05:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS",
+        "RSI_OVERSOLD"
+      ],
+      "trigger_count": 3
+    },
+    {
+      "entry_at": "2026-02-23T09:30:00-05:00",
+      "entry_close": 267.78,
+      "horizons": [
+        {
+          "drawdown": 0.00519083,
+          "held_above_entry": false,
+          "horizon": 5,
+          "max_loss": -0.00519083,
+          "return_pct": 0.02390022
+        },
+        {
+          "drawdown": 0.03692768,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.01340653,
+          "return_pct": -0.00687131
+        },
+        {
+          "drawdown": 0.06576261,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.0429457,
+          "return_pct": -0.03749346
+        }
+      ],
+      "last_trigger_at": "2026-02-24T09:30:00-05:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 2
+    },
+    {
+      "entry_at": "2026-03-24T09:30:00-04:00",
+      "entry_close": 253.66,
+      "horizons": [
+        {
+          "drawdown": 0.0130747,
+          "held_above_entry": false,
+          "horizon": 5,
+          "max_loss": -0.00752976,
+          "return_pct": -0.00311441
+        },
+        {
+          "drawdown": 0.03778003,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.02806907,
+          "return_pct": -0.00745092
+        },
+        {
+          "drawdown": 0.03778003,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.02806907,
+          "return_pct": 0.01837105
+        }
+      ],
+      "last_trigger_at": "2026-03-26T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 3
+    },
+    {
+      "entry_at": "2026-04-01T09:30:00-04:00",
+      "entry_close": 254.78,
+      "horizons": [
+        {
+          "drawdown": 0.00375455,
+          "held_above_entry": false,
+          "horizon": 5,
+          "max_loss": -0.00019625,
+          "return_pct": 0.01613156
+        },
+        {
+          "drawdown": 0.03650451,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.01895753,
+          "return_pct": 0.01640631
+        },
+        {
+          "drawdown": 0.03650451,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.01895753,
+          "return_pct": 0.03618808
+        }
+      ],
+      "last_trigger_at": "2026-04-01T09:30:00-04:00",
+      "signal_types": [
+        "EMA5_EMA20_CROSS",
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 1
+    },
+    {
+      "entry_at": "2026-04-08T09:30:00-04:00",
+      "entry_close": 258.32,
+      "horizons": [
+        {
+          "drawdown": 0.00188179,
+          "held_above_entry": true,
+          "horizon": 5,
+          "max_loss": 0.00236141,
+          "return_pct": 0.00797461
+        },
+        {
+          "drawdown": 0.00921694,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.00127749,
+          "return_pct": 0.02504645
+        },
+        {
+          "drawdown": 0.02740629,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.00127749,
+          "return_pct": 0.05589966
+        }
+      ],
+      "last_trigger_at": "2026-04-08T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 1
+    },
+    {
+      "entry_at": "2026-04-30T09:30:00-04:00",
+      "entry_close": 272.97,
+      "horizons": [
+        {
+          "drawdown": 0.02148941,
+          "held_above_entry": false,
+          "horizon": 5,
+          "max_loss": -0.00644759,
+          "return_pct": 0.01421402
+        },
+        {
+          "drawdown": 0.02148941,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.00644759,
+          "return_pct": 0.05975016
+        },
+        {
+          "drawdown": 0.02148941,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.00644759,
+          "return_pct": 0.0921713
+        }
+      ],
+      "last_trigger_at": "2026-04-30T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 1
+    },
+    {
+      "entry_at": "2026-06-16T09:30:00-04:00",
+      "entry_close": 299.08,
+      "horizons": [
+        {
+          "drawdown": 0.01129453,
+          "held_above_entry": false,
+          "horizon": 5,
+          "max_loss": -0.01069948,
+          "return_pct": -0.00397887
+        },
+        {
+          "drawdown": 0.01965487,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.01604922,
+          "return_pct": -0.00591815
+        },
+        {
+          "drawdown": 0.08471584,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.08134947,
+          "return_pct": -0.01497927
+        }
+      ],
+      "last_trigger_at": "2026-06-16T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 1
+    },
+    {
+      "entry_at": "2026-07-01T09:30:00-04:00",
+      "entry_close": 294.6,
+      "horizons": [
+        {
+          "drawdown": 0.00118805,
+          "held_above_entry": false,
+          "horizon": 5,
+          "max_loss": -0.00118805,
+          "return_pct": 0.06174474
+        },
+        {
+          "drawdown": 0.00947006,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.00118805,
+          "return_pct": 0.06924644
+        },
+        {
+          "drawdown": 0.01244408,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.00118805,
+          "return_pct": 0.12165648
+        }
+      ],
+      "last_trigger_at": "2026-07-02T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 2
+    },
+    {
+      "entry_at": "2026-07-27T09:30:00-04:00",
+      "entry_close": 336.74,
+      "horizons": [
+        {
+          "drawdown": 0.00646033,
+          "held_above_entry": true,
+          "horizon": 5,
+          "max_loss": 0.00053454,
+          "return_pct": 0.00475144
+        },
+        {
+          "drawdown": 0.11795971,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.10800618,
+          "return_pct": -0.08932708
+        },
+        {
+          "drawdown": 0.11795971,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.10800618,
+          "return_pct": -0.09235612
+        }
+      ],
+      "last_trigger_at": "2026-07-27T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 1
+    },
+    {
+      "entry_at": "2026-08-18T09:30:00-04:00",
+      "entry_close": 310.46,
+      "horizons": [
+        {
+          "drawdown": 0.01934224,
+          "held_above_entry": false,
+          "horizon": 5,
+          "max_loss": -0.00080526,
+          "return_pct": 0.00270566
+        },
+        {
+          "drawdown": 0.02526462,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.00334987,
+          "return_pct": -0.0021903
+        },
+        {
+          "drawdown": 0.02526462,
+          "held_above_entry": false,
+          "horizon": 20,
+          "max_loss": -0.00334987,
+          "return_pct": 0.04854087
+        }
+      ],
+      "last_trigger_at": "2026-08-19T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 2
+    },
+    {
+      "entry_at": "2026-08-24T09:30:00-04:00",
+      "entry_close": 312.26,
+      "horizons": [
+        {
+          "drawdown": 0.0079421,
+          "held_above_entry": false,
+          "horizon": 5,
+          "max_loss": -0.0079421,
+          "return_pct": 0.003907
+        },
+        {
+          "drawdown": 0.02229985,
+          "held_above_entry": false,
+          "horizon": 10,
+          "max_loss": -0.0079421,
+          "return_pct": 0.003907
+        },
+        {
+          "drawdown": null,
+          "held_above_entry": null,
+          "horizon": 20,
+          "max_loss": null,
+          "return_pct": null
+        }
+      ],
+      "last_trigger_at": "2026-08-24T09:30:00-04:00",
+      "signal_types": [
+        "NO_RECENT_EMA_DOWNCROSS",
+        "PRICE_EMA20_BREAKOUT",
+        "RSI_CROSS"
+      ],
+      "trigger_count": 1
+    }
+  ],
+  "first_candle": "2025-01-02T09:30:00-05:00",
+  "indicators_at_last_candle": {
+    "ema20": 314.75743999,
+    "ema5": 319.40037938,
+    "rsi": 65.09704608,
+    "rsi_ma": 54.381104
+  },
+  "last_candle": "2026-09-01T09:30:00-04:00",
+  "replay": {
+    "episodes": [
+      [
+        265
+      ],
+      [
+        293,
+        295
+      ],
+      [
+        331
+      ],
+      [
+        347
+      ],
+      [
+        395,
+        397
+      ],
+      [
+        445,
+        447
+      ],
+      [
+        488,
+        489
+      ],
+      [
+        527,
+        529,
+        533
+      ],
+      [
+        565,
+        567
+      ],
+      [
+        607,
+        609,
+        611
+      ],
+      [
+        619
+      ],
+      [
+        627
+      ],
+      [
+        659
+      ],
+      [
+        723
+      ],
+      [
+        743,
+        745
+      ],
+      [
+        777
+      ],
+      [
+        809,
+        811
+      ],
+      [
+        817
+      ]
+    ],
+    "raw_decision_indices": [
+      265,
+      293,
+      295,
+      331,
+      347,
+      395,
+      397,
+      445,
+      447,
+      488,
+      489,
+      527,
+      529,
+      533,
+      565,
+      567,
+      607,
+      609,
+      611,
+      619,
+      627,
+      659,
+      723,
+      743,
+      745,
+      777,
+      809,
+      811,
+      817
+    ]
+  },
+  "screening": {
+    "candidates": [
+      {
+        "candle_index": 265,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            265
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            261
+          ],
+          [
+            "RSI_CROSS",
+            265
+          ]
+        ],
+        "timestamp": "2025-07-17T09:30:00-04:00"
+      },
+      {
+        "candle_index": 266,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            266
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            261
+          ],
+          [
+            "RSI_CROSS",
+            265
+          ]
+        ],
+        "timestamp": "2025-07-17T12:45:00-04:00"
+      },
+      {
+        "candle_index": 293,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS",
+          "RSI_OVERSOLD"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            293
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            293
+          ],
+          [
+            "RSI_CROSS",
+            293
+          ],
+          [
+            "RSI_OVERSOLD",
+            288
+          ]
+        ],
+        "timestamp": "2025-08-06T09:30:00-04:00"
+      },
+      {
+        "candle_index": 294,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            294
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            294
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            293
+          ],
+          [
+            "RSI_CROSS",
+            293
+          ]
+        ],
+        "timestamp": "2025-08-06T12:45:00-04:00"
+      },
+      {
+        "candle_index": 295,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            294
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            295
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            293
+          ],
+          [
+            "RSI_CROSS",
+            293
+          ]
+        ],
+        "timestamp": "2025-08-07T09:30:00-04:00"
+      },
+      {
+        "candle_index": 322,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            317
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            322
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            317
+          ],
+          [
+            "RSI_CROSS",
+            322
+          ]
+        ],
+        "timestamp": "2025-08-26T12:45:00-04:00"
+      },
+      {
+        "candle_index": 331,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            331
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            330
+          ],
+          [
+            "RSI_CROSS",
+            331
+          ]
+        ],
+        "timestamp": "2025-09-03T09:30:00-04:00"
+      },
+      {
+        "candle_index": 332,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            332
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            330
+          ],
+          [
+            "RSI_CROSS",
+            331
+          ]
+        ],
+        "timestamp": "2025-09-03T12:45:00-04:00"
+      },
+      {
+        "candle_index": 347,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            347
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            347
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            345
+          ],
+          [
+            "RSI_CROSS",
+            347
+          ]
+        ],
+        "timestamp": "2025-09-15T09:30:00-04:00"
+      },
+      {
+        "candle_index": 348,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            347
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            348
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            345
+          ],
+          [
+            "RSI_CROSS",
+            347
+          ]
+        ],
+        "timestamp": "2025-09-15T12:45:00-04:00"
+      },
+      {
+        "candle_index": 395,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            395
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            395
+          ],
+          [
+            "RSI_CROSS",
+            395
+          ]
+        ],
+        "timestamp": "2025-10-17T09:30:00-04:00"
+      },
+      {
+        "candle_index": 396,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            396
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            395
+          ],
+          [
+            "RSI_CROSS",
+            395
+          ]
+        ],
+        "timestamp": "2025-10-17T12:45:00-04:00"
+      },
+      {
+        "candle_index": 397,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            397
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            397
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            395
+          ],
+          [
+            "RSI_CROSS",
+            395
+          ]
+        ],
+        "timestamp": "2025-10-20T09:30:00-04:00"
+      },
+      {
+        "candle_index": 398,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            397
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            398
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            395
+          ],
+          [
+            "RSI_CROSS",
+            395
+          ]
+        ],
+        "timestamp": "2025-10-20T12:45:00-04:00"
+      },
+      {
+        "candle_index": 445,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            445
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            441
+          ],
+          [
+            "RSI_CROSS",
+            445
+          ]
+        ],
+        "timestamp": "2025-11-21T09:30:00-05:00"
+      },
+      {
+        "candle_index": 446,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            446
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            441
+          ],
+          [
+            "RSI_CROSS",
+            445
+          ]
+        ],
+        "timestamp": "2025-11-21T12:45:00-05:00"
+      },
+      {
+        "candle_index": 447,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            447
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            447
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            445
+          ],
+          [
+            "RSI_CROSS",
+            445
+          ]
+        ],
+        "timestamp": "2025-11-24T09:30:00-05:00"
+      },
+      {
+        "candle_index": 448,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            447
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            448
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            445
+          ],
+          [
+            "RSI_CROSS",
+            445
+          ]
+        ],
+        "timestamp": "2025-11-24T12:45:00-05:00"
+      },
+      {
+        "candle_index": 488,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            488
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            488
+          ],
+          [
+            "RSI_CROSS",
+            483
+          ]
+        ],
+        "timestamp": "2025-12-24T09:30:00-05:00"
+      },
+      {
+        "candle_index": 489,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            489
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            488
+          ],
+          [
+            "RSI_CROSS",
+            487
+          ]
+        ],
+        "timestamp": "2025-12-26T09:30:00-05:00"
+      },
+      {
+        "candle_index": 527,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS",
+          "RSI_OVERSOLD"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            527
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            527
+          ],
+          [
+            "RSI_CROSS",
+            523
+          ],
+          [
+            "RSI_OVERSOLD",
+            522
+          ]
+        ],
+        "timestamp": "2026-01-26T09:30:00-05:00"
+      },
+      {
+        "candle_index": 528,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            528
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            527
+          ],
+          [
+            "RSI_CROSS",
+            523
+          ]
+        ],
+        "timestamp": "2026-01-26T12:45:00-05:00"
+      },
+      {
+        "candle_index": 529,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            529
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            529
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            527
+          ]
+        ],
+        "timestamp": "2026-01-27T09:30:00-05:00"
+      },
+      {
+        "candle_index": 530,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            529
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            530
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            527
+          ]
+        ],
+        "timestamp": "2026-01-27T12:45:00-05:00"
+      },
+      {
+        "candle_index": 532,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            529
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            532
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            527
+          ]
+        ],
+        "timestamp": "2026-01-28T12:45:00-05:00"
+      },
+      {
+        "candle_index": 533,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            529
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            533
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            532
+          ]
+        ],
+        "timestamp": "2026-01-29T09:30:00-05:00"
+      },
+      {
+        "candle_index": 565,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            565
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            565
+          ],
+          [
+            "RSI_CROSS",
+            564
+          ]
+        ],
+        "timestamp": "2026-02-23T09:30:00-05:00"
+      },
+      {
+        "candle_index": 566,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            566
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            565
+          ],
+          [
+            "RSI_CROSS",
+            564
+          ]
+        ],
+        "timestamp": "2026-02-23T12:45:00-05:00"
+      },
+      {
+        "candle_index": 567,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            567
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            567
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            565
+          ],
+          [
+            "RSI_CROSS",
+            564
+          ]
+        ],
+        "timestamp": "2026-02-24T09:30:00-05:00"
+      },
+      {
+        "candle_index": 568,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            567
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            568
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            565
+          ],
+          [
+            "RSI_CROSS",
+            564
+          ]
+        ],
+        "timestamp": "2026-02-24T12:45:00-05:00"
+      },
+      {
+        "candle_index": 607,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            607
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            607
+          ],
+          [
+            "RSI_CROSS",
+            605
+          ]
+        ],
+        "timestamp": "2026-03-24T09:30:00-04:00"
+      },
+      {
+        "candle_index": 609,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            609
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            607
+          ],
+          [
+            "RSI_CROSS",
+            605
+          ]
+        ],
+        "timestamp": "2026-03-25T09:30:00-04:00"
+      },
+      {
+        "candle_index": 611,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            611
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            611
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            607
+          ]
+        ],
+        "timestamp": "2026-03-26T09:30:00-04:00"
+      },
+      {
+        "candle_index": 618,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            618
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            617
+          ],
+          [
+            "RSI_CROSS",
+            617
+          ]
+        ],
+        "timestamp": "2026-03-31T12:45:00-04:00"
+      },
+      {
+        "candle_index": 619,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            619
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            619
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            617
+          ],
+          [
+            "RSI_CROSS",
+            617
+          ]
+        ],
+        "timestamp": "2026-04-01T09:30:00-04:00"
+      },
+      {
+        "candle_index": 620,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            619
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            620
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            617
+          ],
+          [
+            "RSI_CROSS",
+            617
+          ]
+        ],
+        "timestamp": "2026-04-01T12:45:00-04:00"
+      },
+      {
+        "candle_index": 627,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            627
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            627
+          ],
+          [
+            "RSI_CROSS",
+            627
+          ]
+        ],
+        "timestamp": "2026-04-08T09:30:00-04:00"
+      },
+      {
+        "candle_index": 628,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            628
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            627
+          ],
+          [
+            "RSI_CROSS",
+            627
+          ]
+        ],
+        "timestamp": "2026-04-08T12:45:00-04:00"
+      },
+      {
+        "candle_index": 659,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            659
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            654
+          ],
+          [
+            "RSI_CROSS",
+            659
+          ]
+        ],
+        "timestamp": "2026-04-30T09:30:00-04:00"
+      },
+      {
+        "candle_index": 723,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            723
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            723
+          ],
+          [
+            "RSI_CROSS",
+            721
+          ]
+        ],
+        "timestamp": "2026-06-16T09:30:00-04:00"
+      },
+      {
+        "candle_index": 724,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            724
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            723
+          ],
+          [
+            "RSI_CROSS",
+            721
+          ]
+        ],
+        "timestamp": "2026-06-16T12:45:00-04:00"
+      },
+      {
+        "candle_index": 742,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            742
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            742
+          ],
+          [
+            "RSI_CROSS",
+            741
+          ]
+        ],
+        "timestamp": "2026-06-30T12:45:00-04:00"
+      },
+      {
+        "candle_index": 743,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            743
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            742
+          ],
+          [
+            "RSI_CROSS",
+            741
+          ]
+        ],
+        "timestamp": "2026-07-01T09:30:00-04:00"
+      },
+      {
+        "candle_index": 744,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            744
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            744
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            742
+          ],
+          [
+            "RSI_CROSS",
+            741
+          ]
+        ],
+        "timestamp": "2026-07-01T12:45:00-04:00"
+      },
+      {
+        "candle_index": 745,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            744
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            745
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            742
+          ],
+          [
+            "RSI_CROSS",
+            741
+          ]
+        ],
+        "timestamp": "2026-07-02T09:30:00-04:00"
+      },
+      {
+        "candle_index": 777,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            777
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            775
+          ],
+          [
+            "RSI_CROSS",
+            777
+          ]
+        ],
+        "timestamp": "2026-07-27T09:30:00-04:00"
+      },
+      {
+        "candle_index": 778,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            778
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            775
+          ],
+          [
+            "RSI_CROSS",
+            777
+          ]
+        ],
+        "timestamp": "2026-07-27T12:45:00-04:00"
+      },
+      {
+        "candle_index": 809,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            809
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            809
+          ],
+          [
+            "RSI_CROSS",
+            804
+          ]
+        ],
+        "timestamp": "2026-08-18T09:30:00-04:00"
+      },
+      {
+        "candle_index": 810,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            810
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            809
+          ],
+          [
+            "RSI_CROSS",
+            808
+          ]
+        ],
+        "timestamp": "2026-08-18T12:45:00-04:00"
+      },
+      {
+        "candle_index": 811,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            811
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            811
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            809
+          ],
+          [
+            "RSI_CROSS",
+            808
+          ]
+        ],
+        "timestamp": "2026-08-19T09:30:00-04:00"
+      },
+      {
+        "candle_index": 812,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "EMA5_EMA20_CROSS",
+            811
+          ],
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            812
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            809
+          ],
+          [
+            "RSI_CROSS",
+            808
+          ]
+        ],
+        "timestamp": "2026-08-19T12:45:00-04:00"
+      },
+      {
+        "candle_index": 817,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "signal_events": [
+          [
+            "NO_RECENT_EMA_DOWNCROSS",
+            817
+          ],
+          [
+            "PRICE_EMA20_BREAKOUT",
+            817
+          ],
+          [
+            "RSI_CROSS",
+            817
+          ]
+        ],
+        "timestamp": "2026-08-24T09:30:00-04:00"
+      }
+    ],
+    "gated": [
+      {
+        "candle_index": 296,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-08-07T12:45:00-04:00"
+      },
+      {
+        "candle_index": 297,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-08-08T09:30:00-04:00"
+      },
+      {
+        "candle_index": 298,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-08-08T12:45:00-04:00"
+      },
+      {
+        "candle_index": 321,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-08-26T09:30:00-04:00"
+      },
+      {
+        "candle_index": 333,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-09-04T09:30:00-04:00"
+      },
+      {
+        "candle_index": 334,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-09-04T12:45:00-04:00"
+      },
+      {
+        "candle_index": 335,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-09-05T09:30:00-04:00"
+      },
+      {
+        "candle_index": 349,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-09-16T09:30:00-04:00"
+      },
+      {
+        "candle_index": 350,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-09-16T12:45:00-04:00"
+      },
+      {
+        "candle_index": 351,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-09-17T09:30:00-04:00"
+      },
+      {
+        "candle_index": 352,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-09-17T12:45:00-04:00"
+      },
+      {
+        "candle_index": 399,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-10-21T09:30:00-04:00"
+      },
+      {
+        "candle_index": 400,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-10-21T12:45:00-04:00"
+      },
+      {
+        "candle_index": 449,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-11-25T09:30:00-05:00"
+      },
+      {
+        "candle_index": 450,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2025-11-25T12:45:00-05:00"
+      },
+      {
+        "candle_index": 490,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals+close_not_above_ema20",
+        "timestamp": "2025-12-26T12:45:00-05:00"
+      },
+      {
+        "candle_index": 491,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals+close_not_above_ema20",
+        "timestamp": "2025-12-29T09:30:00-05:00"
+      },
+      {
+        "candle_index": 492,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals+close_not_above_ema20",
+        "timestamp": "2025-12-29T12:45:00-05:00"
+      },
+      {
+        "candle_index": 531,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "reason": "gate:stale_crossing_signals+close_not_above_ema20",
+        "timestamp": "2026-01-28T09:30:00-05:00"
+      },
+      {
+        "candle_index": 534,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-01-29T12:45:00-05:00"
+      },
+      {
+        "candle_index": 569,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-02-25T09:30:00-05:00"
+      },
+      {
+        "candle_index": 570,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-02-25T12:45:00-05:00"
+      },
+      {
+        "candle_index": 608,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:close_not_above_ema20",
+        "timestamp": "2026-03-24T12:45:00-04:00"
+      },
+      {
+        "candle_index": 610,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:close_not_above_ema20",
+        "timestamp": "2026-03-25T12:45:00-04:00"
+      },
+      {
+        "candle_index": 612,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "reason": "gate:close_not_above_ema20",
+        "timestamp": "2026-03-26T12:45:00-04:00"
+      },
+      {
+        "candle_index": 621,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-04-02T09:30:00-04:00"
+      },
+      {
+        "candle_index": 622,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-04-02T12:45:00-04:00"
+      },
+      {
+        "candle_index": 629,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-04-09T09:30:00-04:00"
+      },
+      {
+        "candle_index": 630,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-04-09T12:45:00-04:00"
+      },
+      {
+        "candle_index": 631,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-04-10T09:30:00-04:00"
+      },
+      {
+        "candle_index": 632,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-04-10T12:45:00-04:00"
+      },
+      {
+        "candle_index": 725,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals+close_not_above_ema20",
+        "timestamp": "2026-06-17T09:30:00-04:00"
+      },
+      {
+        "candle_index": 726,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals+close_not_above_ema20",
+        "timestamp": "2026-06-17T12:45:00-04:00"
+      },
+      {
+        "candle_index": 733,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:close_not_above_ema20",
+        "timestamp": "2026-06-24T09:30:00-04:00"
+      },
+      {
+        "candle_index": 734,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:close_not_above_ema20",
+        "timestamp": "2026-06-24T12:45:00-04:00"
+      },
+      {
+        "candle_index": 735,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS",
+          "RSI_OVERSOLD"
+        ],
+        "reason": "gate:stale_crossing_signals+close_not_above_ema20",
+        "timestamp": "2026-06-25T09:30:00-04:00"
+      },
+      {
+        "candle_index": 736,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS",
+          "RSI_OVERSOLD"
+        ],
+        "reason": "gate:stale_crossing_signals+close_not_above_ema20",
+        "timestamp": "2026-06-25T12:45:00-04:00"
+      },
+      {
+        "candle_index": 746,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-07-02T12:45:00-04:00"
+      },
+      {
+        "candle_index": 747,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-07-06T09:30:00-04:00"
+      },
+      {
+        "candle_index": 779,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-07-28T09:30:00-04:00"
+      },
+      {
+        "candle_index": 780,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-07-28T12:45:00-04:00"
+      },
+      {
+        "candle_index": 813,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-08-20T09:30:00-04:00"
+      },
+      {
+        "candle_index": 814,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-08-20T12:45:00-04:00"
+      },
+      {
+        "candle_index": 818,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:close_not_above_ema20",
+        "timestamp": "2026-08-24T12:45:00-04:00"
+      },
+      {
+        "candle_index": 819,
+        "fired_signal_types": [
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals+close_not_above_ema20",
+        "timestamp": "2026-08-25T09:30:00-04:00"
+      },
+      {
+        "candle_index": 825,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-08-28T09:30:00-04:00"
+      },
+      {
+        "candle_index": 826,
+        "fired_signal_types": [
+          "EMA5_EMA20_CROSS",
+          "NO_RECENT_EMA_DOWNCROSS",
+          "PRICE_EMA20_BREAKOUT",
+          "RSI_CROSS"
+        ],
+        "reason": "gate:stale_crossing_signals",
+        "timestamp": "2026-08-28T12:45:00-04:00"
+      }
+    ],
+    "status_counts": {
+      "CANDIDATE": 52,
+      "NOT_CANDIDATE": 528,
+      "UNKNOWN_DATA_INCOMPLETE": 250
+    }
+  },
+  "signal_rule_version": "g1-pruefvorlage-2026-09-03"
+}
