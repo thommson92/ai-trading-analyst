@@ -17,6 +17,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar, cast
+from unittest.mock import MagicMock
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -50,6 +51,7 @@ from ai_trading_analyst.domain.analysis import (
     FundamentalDataProvider,
     FundamentalDataProviderError,
     MarketDataProviderError,
+    RecordedCandidate,
     ResearchProvider,
     RunStatus,
     Stock,
@@ -3681,6 +3683,63 @@ class TestChartKommando:
         assert exit_code == 2
         assert "GIBTESNICHT" in capsys.readouterr().err
         assert not ziel.exists()
+
+
+class TestKandidatendurchsicht:
+    def _bestand(
+        self, monkeypatch: pytest.MonkeyPatch, kandidaten: tuple[RecordedCandidate, ...]
+    ) -> None:
+        uow = MagicMock()
+        uow.__enter__.return_value = uow
+        uow.screening_results.list_candidates.return_value = kandidaten
+        monkeypatch.setattr(cli, "_open_database", lambda: _FakeEngine())
+        monkeypatch.setattr(cli, "build_session_factory", lambda engine: None)
+        monkeypatch.setattr(cli, "SqlAlchemyUnitOfWork", lambda factory: uow)
+        series = kerzenreihe([100.0 + i * 0.5 for i in range(60)])
+        monkeypatch.setattr(
+            cli, "build_market_data_provider", lambda *a, **k: FakeProvider(series)
+        )
+
+    def _kandidat(self, symbol: str) -> RecordedCandidate:
+        am = datetime(2099, 1, 1, tzinfo=UTC)
+        return RecordedCandidate(
+            screening_result_id=uuid.uuid4(), analysis_run_id=uuid.uuid4(), run_started_at=am,
+            symbol=symbol, evaluated_at=am, signal_rule_version="v", fired_signals=frozenset(),
+            decision_candle_at=None, close_at_decision=None,
+        )
+
+    def test_verweigert_den_lauf_ohne_gespeicherten_bestand(
+        self, projekt: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        config = write_config(projekt, provider="fixture")
+        assert main(["--config", str(config), "candidate-review"]) == 2
+        assert "--provider ibkr" in capsys.readouterr().err
+
+    def test_ohne_kandidaten_entsteht_keine_datei(
+        self, projekt: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._bestand(monkeypatch, ())
+        config = write_config(projekt, provider="ibkr")
+        ziel = projekt / "seite.html"
+
+        assert main(["--config", str(config), "candidate-review", "--output", str(ziel)]) == 1
+        assert not ziel.exists()
+
+    def test_schreibt_die_seite_und_nennt_kandidaten_ohne_chart(
+        self,
+        projekt: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        self._bestand(monkeypatch, (self._kandidat("AAPL"), self._kandidat("WEG")))
+        config = write_config(projekt, provider="ibkr")
+        ziel = projekt / "ausgabe" / "seite.html"
+
+        assert main(["--config", str(config), "candidate-review", "--output", str(ziel)]) == 0
+        assert '"symbol":"AAPL"' in ziel.read_text(encoding="utf-8")
+        ausgabe = capsys.readouterr().out
+        assert "1 Kandidaten mit Chart, 1 ohne" in ausgabe
+        assert "WEG" in ausgabe and "nicht mehr in der Watchlist" in ausgabe
 
 
 class TestOptionsKalibrierung:

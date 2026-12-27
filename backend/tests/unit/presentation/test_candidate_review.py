@@ -9,6 +9,7 @@ den Verlauf danach.
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -186,8 +187,19 @@ class TestNutzlast:
 
         (eintrag,) = payload["kandidaten"]
         assert eintrag["lauf"] == str(zweiter)
-        assert eintrag["id"] == str(spaet.screening_result_id)
+        assert eintrag["screening_result_id"] == str(spaet.screening_result_id)
         assert eintrag["wiederholt"] == [str(erster)]
+
+    def test_die_kennung_ueberlebt_einen_wiederholungslauf(self) -> None:
+        """An ihr haengen die Urteile im Browser. Wechselte sie, gaelte ein
+        bewerteter Kandidat nach dem Neuerzeugen als offen."""
+        frueh = _kandidat(20)
+        spaet = _kandidat(20, evaluated_at=frueh.evaluated_at + timedelta(minutes=30))
+
+        (vorher,) = _nutzlast([frueh])["kandidaten"]
+        (nachher,) = _nutzlast([frueh, spaet])["kandidaten"]
+
+        assert vorher["id"] == nachher["id"]
 
     def test_eine_angepasste_kursreihe_wird_ausgewiesen(self) -> None:
         """Der Lauf sah 50, die Reihe zeigt heute 100 -- etwa nach einem
@@ -208,10 +220,13 @@ class TestNutzlast:
 class TestSeite:
     def test_die_daten_stehen_in_der_seite_und_koennen_das_skript_nicht_beenden(self) -> None:
         payload = _nutzlast([_kandidat(20)])
-        payload["kandidaten"][0]["regel"] = "</script><script>alert(1)</script>"
+        payload["kandidaten"][0]["regel"] = "</script><!--<script>alert(1)"
 
         html = render_review_html(payload)
 
         assert "__DATEN__" not in html
-        assert "</script><script>alert(1)" not in html
-        assert "<\\/script><script>alert(1)" in html
+        assert "__LOGIK__" not in html
+        assert "const Durchsicht" in html
+        datenblock = html.split('type="application/json">')[1].split("</script>")[0]
+        assert "<" not in datenblock
+        assert json.loads(datenblock) == payload

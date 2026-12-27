@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from importlib import resources
 from typing import Any
@@ -41,12 +40,6 @@ ABWEICHUNG_SCHWELLE_PROZENT = 0.5
 """Ab hier gilt der Schluss der heutigen Reihe als abweichend vom Schluss,
 den der Lauf gesehen hat -- etwa nach einer Split-Bereinigung. Darunter ist es
 Rundung."""
-
-
-@dataclass(frozen=True, slots=True)
-class _Zuordnung:
-    kandidat: RecordedCandidate
-    index: int
 
 
 def find_decision_index(
@@ -117,7 +110,7 @@ def build_review_payload(
     gleiche Entscheidungskerze) erscheint einmal, mit dem juengsten Lauf.
     """
     ohne_kerze: list[dict[str, Any]] = []
-    je_kerze: dict[tuple[str, int], list[_Zuordnung]] = {}
+    je_kerze: dict[tuple[str, int], list[RecordedCandidate]] = {}
     for kandidat in candidates:
         series = series_by_symbol.get(kandidat.symbol)
         if series is None:
@@ -128,7 +121,7 @@ def build_review_payload(
         if index is None:
             ohne_kerze.append(_ohne(kandidat, "Entscheidungskerze nicht in der Reihe"))
             continue
-        je_kerze.setdefault((kandidat.symbol, index), []).append(_Zuordnung(kandidat, index))
+        je_kerze.setdefault((kandidat.symbol, index), []).append(kandidat)
 
     start_je_symbol: dict[str, int] = {}
     for symbol, index in je_kerze:
@@ -137,18 +130,23 @@ def build_review_payload(
 
     eintraege: list[dict[str, Any]] = []
     for (symbol, index), gruppe in je_kerze.items():
-        gruppe.sort(key=lambda z: z.kandidat.evaluated_at)
-        juengster = gruppe[-1].kandidat
+        gruppe.sort(key=lambda k: k.evaluated_at)
+        juengster = gruppe[-1]
         series = series_by_symbol[symbol]
         heute = evaluate_candidate(series, index, params)
         schluss = series.candle(index).close
+        kerze = int(series.candle(index).timestamp.timestamp())
         abweichung = None
         if juengster.close_at_decision:
             abweichung = (schluss / juengster.close_at_decision - 1) * 100
         start = start_je_symbol[symbol]
         eintraege.append(
             {
-                "id": str(juengster.screening_result_id),
+                # Nicht die Zeilen-ID: Sie wechselte mit jedem Wiederholungslauf,
+                # und die im Browser gespeicherten Urteile fielen heraus.
+                "id": f"{symbol}|{kerze}",
+                "kerze": kerze,
+                "screening_result_id": str(juengster.screening_result_id),
                 "lauf": str(juengster.analysis_run_id),
                 "lauf_start": juengster.run_started_at.isoformat(),
                 "bewertet": juengster.evaluated_at.isoformat(),
@@ -177,7 +175,7 @@ def build_review_payload(
                         if f.candle_index >= start
                     )
                 ],
-                "wiederholt": [str(z.kandidat.analysis_run_id) for z in gruppe[:-1]],
+                "wiederholt": [str(k.analysis_run_id) for k in gruppe[:-1]],
             }
         )
     eintraege.sort(key=lambda e: (e["bewertet"], e["symbol"]))
@@ -209,11 +207,15 @@ def _ohne(kandidat: RecordedCandidate, grund: str) -> dict[str, Any]:
 def render_review_html(payload: dict[str, Any]) -> str:
     """Die fertige Seite -- eine Datei, ohne Abruf aus dem Netz."""
     daten = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
-    # Sonst beendete eine Zeichenfolge in den Daten das Skript-Element.
-    daten = daten.replace("</", "<\\/")
-    vorlage = (
-        resources.files("ai_trading_analyst.presentation")
-        .joinpath("candidate_review.html")
-        .read_text(encoding="utf-8")
+    # Kein "<" im Datenblock: Weder "</script" noch "<!--" darf ihn beenden.
+    daten = daten.replace("<", "\\u003c")
+    return (
+        _vorlage("candidate_review.html")
+        .replace("__LOGIK__", _vorlage("candidate_review.js"))
+        .replace("__DATEN__", daten)
     )
-    return vorlage.replace("__DATEN__", daten)
+
+
+def _vorlage(name: str) -> str:
+    paket = resources.files("ai_trading_analyst.presentation")
+    return paket.joinpath(name).read_text(encoding="utf-8")
