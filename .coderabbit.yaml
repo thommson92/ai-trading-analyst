@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+#
+# Ohne diese Datei prueft CodeRabbit nur PRs auf den Standardzweig `main`;
+# die Feature-PRs gehen aber nach `dev`.
+#
+# Oeffentliche Repositories mit weniger als 10 Sternen prueft CodeRabbit nicht
+# von selbst. Bis dahin stoesst der Kommentar `@coderabbitai review` am PR die
+# Pruefung an.
+#
+# Die Projektregeln stehen in CLAUDE.md; CodeRabbit liest sie von Haus aus mit.
+language: de-DE
+reviews:
+  auto_review:
+    base_branches:
+      - "^dev$"
