@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   // auf eine Datei, die er nicht sucht.
   trailingSlash: true,
   poweredByHeader: false,
+  // Sonst legt `next dev` ungefragt eine `AGENTS.md` mit Anweisungen an
+  // KI-Agenten an. Die Regeln dieses Projekts stehen in `CLAUDE.md`.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // Der Zero-Knowledge-Build landet in einem eigenen Verzeichnis: Next nimmt
   // bei `output: 'export'` das `distDir` als Exportziel. So ueberschreibt
   // `cli publish --full` nicht den LAN-Build in `out/` (ADR 0065). Das
