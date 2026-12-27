@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from ai_trading_analyst.domain.analysis import (
     AnalysisRun,
     CandidateAnalysisAnchor,
+    RecordedCandidate,
     RunStatus,
     Stock,
     StockProcessingError,
@@ -1299,6 +1300,47 @@ class SqlAlchemyScreeningResultRepository:
             symbol: CandidateAnalysisAnchor(evaluated_at=evaluated_at, analysis_run_id=run_id)
             for symbol, evaluated_at, run_id in self._session.execute(query).tuples().all()
         }
+
+    def list_candidates(self) -> Sequence[RecordedCandidate]:
+        zeilen = self._session.execute(
+            select(
+                ScreeningResultOrm.id,
+                ScreeningResultOrm.analysis_run_id,
+                AnalysisRunOrm.started_at,
+                StockOrm.symbol,
+                ScreeningResultOrm.evaluated_at,
+                ScreeningResultOrm.signal_rule_version,
+                ScreeningResultOrm.technical_candle_timestamp,
+                ScreeningResultOrm.technical_close,
+            )
+            .join(StockOrm, StockOrm.id == ScreeningResultOrm.stock_id)
+            .join(AnalysisRunOrm, AnalysisRunOrm.id == ScreeningResultOrm.analysis_run_id)
+            .where(ScreeningResultOrm.status == ScreeningStatus.CANDIDATE)
+            .order_by(ScreeningResultOrm.evaluated_at, StockOrm.symbol)
+        ).all()
+        # Zweite Abfrage statt Join: Ein Join vervielfachte jede Zeile mit
+        # ihren Signalen, und die Gruppierung danach waere dieselbe Arbeit.
+        signale: defaultdict[uuid.UUID, set[SignalType]] = defaultdict(set)
+        for ergebnis_id, typ in self._session.execute(
+            select(SignalEventOrm.screening_result_id, SignalEventOrm.signal_type)
+            .join(ScreeningResultOrm, ScreeningResultOrm.id == SignalEventOrm.screening_result_id)
+            .where(ScreeningResultOrm.status == ScreeningStatus.CANDIDATE)
+        ).tuples():
+            signale[ergebnis_id].add(SignalType(typ))
+        return tuple(
+            RecordedCandidate(
+                screening_result_id=zeile.id,
+                analysis_run_id=zeile.analysis_run_id,
+                run_started_at=zeile.started_at,
+                symbol=zeile.symbol,
+                evaluated_at=zeile.evaluated_at,
+                signal_rule_version=zeile.signal_rule_version,
+                fired_signals=frozenset(signale.get(zeile.id, ())),
+                decision_candle_at=zeile.technical_candle_timestamp,
+                close_at_decision=zeile.technical_close,
+            )
+            for zeile in zeilen
+        )
 
     def symbols_for_run(self, run_id: uuid.UUID) -> frozenset[str]:
         rows = self._session.execute(

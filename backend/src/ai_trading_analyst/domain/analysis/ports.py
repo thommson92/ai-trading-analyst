@@ -46,6 +46,7 @@ from ai_trading_analyst.domain.technical import (
 from .models import (
     AnalysisRun,
     ContractSpec,
+    RecordedCandidate,
     RunStatus,
     Stock,
     StockProcessingError,
@@ -584,6 +585,14 @@ class ScreeningResultRepository(Protocol):
         Grenze klammert den laufenden Handelstag aus, damit ein
         Wiederholungslauf desselben Tages die Zeilen eines abgebrochenen
         Laufs nicht als Sperre sieht.
+        """
+        ...
+
+    def list_candidates(self) -> Sequence[RecordedCandidate]:
+        """Jeder gespeicherte Kandidat aus jedem Lauf, aelteste zuerst.
+
+        Fuer die Durchsicht der Signalregel von Hand: was die Laeufe
+        tatsaechlich gemeldet haben, nicht was die heutige Regel melden wuerde.
         """
         ...
 

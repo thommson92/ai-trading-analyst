@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kandidatendurchsicht</title>
+<style>
+  :root {
+    --ground: #eef1f6; --panel: #fff; --sunk: #f7f8fb; --line: #dfe3ec;
+    --ink: #131722; --ink2: #4b5566; --ink3: #78839a;
+    --bull: #0f9d76; --bear: #d94452; --ema5: #3d4350; --ema20: #4f7fd4;
+    --rsi: #7c5cd6; --hit: #e09000; --hit-soft: rgba(224,144,0,.13);
+    --after: rgba(79,127,212,.07); --ok: #0f9d76; --no: #d94452; --mid: #b07a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0c0e14; --panel: #161a23; --sunk: #11141b; --line: #262c38;
+      --ink: #e6e9f0; --ink2: #a3acbd; --ink3: #7a8497;
+      --bull: #26b98d; --bear: #ec5a67; --ema5: #b9c0cd; --ema20: #6f9ce8;
+      --rsi: #a288ea; --hit: #f2ab2e; --hit-soft: rgba(242,171,46,.16);
+      --after: rgba(111,156,232,.08); --ok: #26b98d; --no: #ec5a67; --mid: #f2ab2e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink);
+         font: 14.5px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+          padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 19px; font-weight: 600; }
+  .stand { color: var(--ink3); font-size: 12.5px; }
+  .zaehler { display: flex; gap: 14px; font-size: 13px; color: var(--ink2); }
+  .zaehler b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rechts { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .warn { color: var(--no); font-size: 12.5px; }
+  button, select { font: 500 13px inherit; font-family: inherit; color: var(--ink);
+    background: var(--sunk); border: 1px solid var(--line); border-radius: 3px;
+    padding: 5px 11px; cursor: pointer; }
+  button:hover { border-color: var(--ink3); }
+  button:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--ema20); outline-offset: 1px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.gewaehlt { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  .haupt { display: grid; grid-template-columns: 270px 1fr; height: calc(100vh - 58px); }
+  @media (max-width: 860px) {
+    .haupt { grid-template-columns: 1fr; height: auto; }
+    .liste { max-height: 34vh; }
+  }
+  .liste { overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
+  .liste button { display: grid; grid-template-columns: 82px 1fr auto; gap: 6px; width: 100%;
+    text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+    background: transparent; padding: 7px 12px; font-weight: 400; }
+  .liste button.aktiv { background: var(--hit-soft); }
+  .liste .datum { color: var(--ink3); font-variant-numeric: tabular-nums; }
+  .liste .sym { font-weight: 600; }
+  .marken { display: flex; gap: 4px; }
+  .marke { font: 600 10.5px ui-monospace, Menlo, monospace; padding: 1px 5px; border-radius: 2px;
+           border: 1px solid var(--line); color: var(--ink3); }
+  .marke.ja { color: var(--ok); border-color: var(--ok); }
+  .marke.nein { color: var(--no); border-color: var(--no); }
+  .marke.mitte { color: var(--mid); border-color: var(--mid); }
+  .ohne { padding: 10px 12px; font-size: 12.5px; color: var(--ink3); }
+  .ohne summary { cursor: pointer; }
+  .detail { overflow-y: auto; padding: 16px 20px 40px; display: flex; flex-direction: column;
+            gap: 12px; }
+  .titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  .titel h2 { margin: 0; font-size: 24px; }
+  .titel .kurs { font: 600 18px ui-monospace, Menlo, monospace; }
+  .fakten { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink2); }
+  .fakten b { color: var(--ink); font-weight: 600; }
+  .hinweis { font-size: 13px; border-left: 3px solid var(--mid); background: var(--panel);
+             padding: 7px 11px; border-radius: 3px; }
+  .chartleiste { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px;
+                 color: var(--ink2); }
+  .legende { display: flex; flex-wrap: wrap; gap: 4px 13px; margin-left: auto; }
+  .legende span { display: inline-flex; align-items: center; gap: 5px; }
+  .strich { width: 15px; height: 2px; }
+  .rahmen { position: relative; background: var(--panel); border: 1px solid var(--line);
+            border-radius: 3px; }
+  canvas { display: block; width: 100%; cursor: crosshair; }
+  .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 3px; padding: 7px 9px;
+    font: 12px/1.6 ui-monospace, Menlo, monospace; white-space: nowrap; opacity: 0;
+    box-shadow: 0 6px 22px rgba(9,12,20,.16); }
+  .tip.an { opacity: 1; }
+  .karte { background: var(--panel); border: 1px solid var(--line); border-radius: 3px;
+           padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+  .karte h3 { margin: 0; font-size: 15px; }
+  .wahl { display: flex; gap: 8px; flex-wrap: wrap; }
+  textarea { font: inherit; color: var(--ink); background: var(--sunk); border: 1px solid var(--line);
+             border-radius: 3px; padding: 6px 8px; min-height: 52px; resize: vertical; width: 100%; }
+  .fest { font-size: 13.5px; }
+  .fest .wert { font-weight: 600; }
+  .klein { font-size: 12px; color: var(--ink3); }
+  .nav { display: flex; gap: 8px; flex-wrap: wrap; }
+  .leer { padding: 40px; color: var(--ink3); }
+</style>
+</head>
+<body>
+<div class="kopf">
+  <h1>Kandidatendurchsicht</h1>
+  <span class="stand" id="stand"></span>
+  <div class="zaehler" id="zaehler"></div>
+  <div class="rechts">
+    <span class="warn" id="speicherwarnung"></span>
+    <select id="filter" aria-label="Filter">
+      <option value="alle">Alle</option>
+      <option value="offen">Ohne Trade-Urteil</option>
+      <option value="verdeckt">Ohne Ergebnis-Urteil</option>
+      <option value="fertig">Vollständig bewertet</option>
+    </select>
+    <button type="button" id="export">Bewertungen exportieren</button>
+    <button type="button" id="importknopf">Importieren</button>
+    <input type="file" id="import" accept="application/json,.json" hidden>
+  </div>
+</div>
+<div class="haupt">
+  <nav class="liste" id="liste" aria-label="Kandidaten"></nav>
+  <main class="detail" id="detail"></main>
+</div>
+<script id="daten" type="application/json">__DATEN__</script>
+<script>
+(() => {
+  const D = JSON.parse(document.getElementById("daten").textContent);
+  const KANDIDATEN = D.kandidaten;
+  const SPEICHER = "ata-kandidatendurchsicht-v1";
+  const TRADE = { ja: "Ja", nein: "Nein", unsicher: "Unsicher" };
+  const ERGEBNIS = { ja: "Ja", teils: "Teilweise", nein: "Nein", offen: "Noch offen" };
+  const KLASSE = { ja: "ja", nein: "nein", unsicher: "mitte", teils: "mitte", offen: "" };
+  const FENSTER = [60, 120, 250];
+  let fenster = 120, aktiv = 0, hover = -1, ungesichert = 0;
+
+  // ---------- Speicher ----------
+  let urteile = {};
+  let speicherOk = true;
+  try { urteile = JSON.parse(localStorage.getItem(SPEICHER) || "{}"); }
+  catch (e) { speicherOk = false; }
+  function sichere() {
+    ungesichert += 1;
+    try { localStorage.setItem(SPEICHER, JSON.stringify(urteile)); }
+    catch (e) { speicherOk = false; }
+    kopf();
+  }
+  const urteil = id => urteile[id] || (urteile[id] = {});
+
+  // ---------- Hilfen ----------
+  const esc = s => String(s).replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const tag = sek => new Date(sek * 1000).toLocaleDateString("de-DE",
+    { day: "2-digit", month: "short", year: "numeric" });
+  const tagIso = iso => new Date(iso).toLocaleDateString("de-DE",
+    { day: "2-digit", month: "short", year: "numeric" });
+  const zahl = (v, n = 2) => v == null ? "\u2013" :
+    v.toLocaleString("de-DE", { minimumFractionDigits: n, maximumFractionDigits: n });
+  const prozent = v => (v > 0 ? "+" : "") + zahl(v, 1) + " %";
+  const kriterium = s => D.kriterien[s] || s;
+
+  function sichtbare() {
+    const f = document.getElementById("filter").value;
+    return KANDIDATEN.map((k, i) => i).filter(i => {
+      const u = urteile[KANDIDATEN[i].id] || {};
+      if (f === "offen") return !u.trade;
+      if (f === "verdeckt") return u.trade && !u.ergebnis;
+      if (f === "fertig") return u.trade && u.ergebnis;
+      return true;
+    });
+  }
+
+  // ---------- Kopf und Liste ----------
+  function kopf() {
+    const n = KANDIDATEN.length;
+    const mitTrade = KANDIDATEN.filter(k => (urteile[k.id] || {}).trade).length;
+    const mitErgebnis = KANDIDATEN.filter(k => (urteile[k.id] || {}).ergebnis).length;
+    document.getElementById("zaehler").innerHTML =
+      `<span><b>${n}</b> Kandidaten</span><span><b>${mitTrade}</b> Trade-Urteil</span>` +
+      `<span><b>${mitErgebnis}</b> Ergebnis-Urteil</span>`;
+    document.getElementById("speicherwarnung").textContent = !speicherOk
+      ? "Browser-Speicher nicht verfügbar \u2013 vor dem Schließen exportieren!"
+      : (ungesichert ? `${ungesichert} Änderung(en) seit letztem Export` : "");
+  }
+  function liste() {
+    const el = document.getElementById("liste");
+    const ids = sichtbare();
+    el.innerHTML = ids.map(i => {
+      const k = KANDIDATEN[i], u = urteile[k.id] || {};
+      const marken = (u.trade ? `<span class="marke ${KLASSE[u.trade]}">T:${TRADE[u.trade][0]}</span>` : "") +
+        (u.ergebnis ? `<span class="marke ${KLASSE[u.ergebnis]}">E:${ERGEBNIS[u.ergebnis][0]}</span>` : "");
+      return `<button type="button" data-i="${i}" class="${i === aktiv ? "aktiv" : ""}">` +
+        `<span class="datum">${tagIso(k.bewertet)}</span><span class="sym">${esc(k.symbol)}</span>` +
+        `<span class="marken">${marken}</span></button>`;
+    }).join("") + (ids.length ? "" : `<div class="ohne">Kein Kandidat in diesem Filter.</div>`) +
+      (D.ohne_kerze.length ? `<details class="ohne"><summary>${D.ohne_kerze.length} Kandidat(en) ` +
+        `ohne Chart</summary>` + D.ohne_kerze.map(o => `<div>${tagIso(o.bewertet)} ` +
+        `<b>${esc(o.symbol)}</b> \u2013 ${esc(o.grund)}</div>`).join("") + `</details>` : "");
+    el.querySelectorAll("button[data-i]").forEach(b =>
+      b.addEventListener("click", () => zeige(Number(b.dataset.i))));
+    const a = el.querySelector("button.aktiv");
+    if (a) a.scrollIntoView({ block: "nearest" });
+  }
+
+  // ---------- Detail ----------
+  function zeige(i) {
+    aktiv = i; hover = -1;
+    liste();
+    detail();
+  }
+  function detail() {
+    const el = document.getElementById("detail");
+    if (!KANDIDATEN.length) { el.innerHTML = `<div class="leer">Keine Kandidaten gespeichert.</div>`; return; }
+    const k = KANDIDATEN[aktiv], u = urteil(k.id), S = D.serien[k.symbol];
+    const aufgedeckt = !!u.trade;
+    const signale = k.signale.length ? k.signale.map(kriterium).join(", ") : "nicht gespeichert";
+    let heute;
+    if (k.heute.kandidat) heute = "ja";
+    else heute = "nein \u2013 " + esc(D.gruende[k.heute.grund] || k.heute.grund || k.heute.status);
+    const hinweise = [];
+    if (k.regel !== D.regelversion)
+      hinweise.push(`Gemeldet unter Regel <b>${esc(k.regel)}</b>; heute gilt ${esc(D.regelversion)}. ` +
+        `Die heutige Regel würde ihn an dieser Kerze ${k.heute.kandidat ? "<b>ebenfalls</b>" : "<b>nicht</b>"} melden.`);
+    if (k.abweichung != null)
+      hinweise.push(`Der Lauf sah einen Schluss von ${zahl(k.schluss_lauf)}, die heutige Reihe zeigt ` +
+        `${zahl(k.schluss)} (${prozent(k.abweichung)}) \u2013 die Kurse wurden seither angepasst (Split?).`);
+    if (k.wiederholt.length)
+      hinweise.push(`Dieselbe Entscheidungskerze wurde in ${k.wiederholt.length} weiteren Lauf/Läufen gemeldet ` +
+        `(Wiederholungslauf); gezeigt wird der jüngste.`);
+
+    let ergebnisTeil = "";
+    if (aufgedeckt) {
+      const ende = S.c.length - 1, nach = ende - k.i;
+      let hoch = -Infinity, tief = Infinity;
+      for (let j = k.i + 1; j <= ende; j++) { hoch = Math.max(hoch, S.h[j]); tief = Math.min(tief, S.l[j]); }
+      const fakten = nach > 0
+        ? `<div class="fakten"><span>Seither <b>${nach}</b> Kerzen bis ${tag(S.t[ende])}</span>` +
+          `<span>Letzter Schluss <b>${zahl(S.c[ende])}</b> (${prozent((S.c[ende] / k.schluss - 1) * 100)})</span>` +
+          `<span>Hoch danach <b>${prozent((hoch / k.schluss - 1) * 100)}</b></span>` +
+          `<span>Tief danach <b>${prozent((tief / k.schluss - 1) * 100)}</b></span></div>`
+        : `<div class="klein">Nach der Entscheidungskerze gibt es noch keine Kerze.</div>`;
+      ergebnisTeil = `<section class="karte"><h3>2 \u00b7 Hätte der Trade funktioniert?</h3>${fakten}` +
+        `<div class="wahl">` + Object.entries(ERGEBNIS).map(([w, t]) =>
+          `<button type="button" data-ergebnis="${w}" class="${u.ergebnis === w ? "gewaehlt" : ""}">${t}</button>`).join("") +
+        `</div><textarea id="ergebnisnotiz" placeholder="Notiz zum Verlauf (optional)">${esc(u.ergebnis_notiz || "")}</textarea></section>`;
+    }
+
+    const tradeTeil = aufgedeckt
+      ? `<section class="karte"><h3>1 \u00b7 Dein Trade-Urteil (blind)</h3>` +
+        `<div class="fest">Trade aufgesetzt: <span class="wert">${TRADE[u.trade]}</span>` +
+        `${u.trade_notiz ? " \u2013 " + esc(u.trade_notiz) : ""}</div>` +
+        `<div class="klein">Festgehalten am ${new Date(u.trade_am).toLocaleString("de-DE")} vor dem Aufdecken. ` +
+        `Ändern nur über \u201eBewertung zurücksetzen\u201c.</div></section>`
+      : `<section class="karte"><h3>1 \u00b7 Hättest du hier einen Trade aufgesetzt?</h3>` +
+        `<div class="wahl">` + Object.entries(TRADE).map(([w, t]) =>
+          `<button type="button" data-trade="${w}">${t} <span class="klein">(${t[0]})</span></button>`).join("") +
+        `</div><textarea id="tradenotiz" placeholder="Begründung (optional) \u2013 z. B. was dich überzeugt oder abgehalten hätte"></textarea>` +
+        `<div class="klein">Mit der Wahl wird das Urteil festgehalten und der Verlauf danach aufgedeckt.</div></section>`;
+
+    el.innerHTML =
+      `<div class="titel"><h2>${esc(k.symbol)}</h2>` +
+      `<span class="kurs">${zahl(k.schluss)}</span>` +
+      `<span class="stand">Schluss der Entscheidungskerze ${tag(S.t[k.i])}, ${S.d[k.i]}. Tageskerze</span></div>` +
+      `<div class="fakten"><span>Lauf vom <b>${tagIso(k.lauf_start)}</b></span>` +
+      `<span>Signale: <b>${esc(signale)}</b></span>` +
+      `<span>Regel ${esc(k.regel)}</span><span>Heutige Regel: ${heute}</span>` +
+      `<span class="klein">${KANDIDATEN.indexOf(k) + 1} von ${KANDIDATEN.length}</span></div>` +
+      hinweise.map(h => `<div class="hinweis">${h}</div>`).join("") +
+      `<div class="chartleiste"><span>Kerzen davor:</span>` +
+      FENSTER.map(f => `<button type="button" data-fenster="${f}" class="${f === fenster ? "gewaehlt" : ""}">${f}</button>`).join("") +
+      `<div class="legende"><span><i class="strich" style="background:var(--ema5)"></i>EMA 5</span>` +
+      `<span><i class="strich" style="background:var(--ema20)"></i>EMA 20</span>` +
+      `<span><i class="strich" style="background:var(--rsi)"></i>RSI</span>` +
+      `<span><i class="strich" style="background:var(--hit);height:8px;width:8px"></i>Signal</span>` +
+      (aufgedeckt ? `<span><i class="strich" style="background:var(--after);height:10px;border:1px solid var(--line)"></i>nach dem Lauf</span>` : "") +
+      `</div></div>` +
+      `<div class="rahmen"><canvas id="chart" role="img" aria-label="Kursverlauf ${esc(k.symbol)}"></canvas>` +
+      `<div class="tip" id="tip"></div></div>` +
+      tradeTeil + ergebnisTeil +
+      `<div class="nav"><button type="button" id="zurueck">\u2190 Vorheriger</button>` +
+      `<button type="button" id="weiter">Nächster \u2192</button>` +
+      `<button type="button" id="naechsterOffen">Nächster offener</button>` +
+      `<button type="button" id="ruecksetzen" style="margin-left:auto">Bewertung zurücksetzen</button></div>`;
+
+    el.querySelectorAll("[data-fenster]").forEach(b => b.addEventListener("click", () => {
+      fenster = Number(b.dataset.fenster); detail(); }));
+    el.querySelectorAll("[data-trade]").forEach(b => b.addEventListener("click", () => setzeTrade(b.dataset.trade)));
+    el.querySelectorAll("[data-ergebnis]").forEach(b => b.addEventListener("click", () => {
+      u.ergebnis = b.dataset.ergebnis; u.ergebnis_am = new Date().toISOString(); sichere(); liste(); detail(); }));
+    const notiz = document.getElementById("ergebnisnotiz");
+    if (notiz) notiz.addEventListener("change", () => { u.ergebnis_notiz = notiz.value.trim(); sichere(); });
+    document.getElementById("zurueck").addEventListener("click", () => schritt(-1));
+    document.getElementById("weiter").addEventListener("click", () => schritt(1));
+    document.getElementById("naechsterOffen").addEventListener("click", naechsterOffener);
+    document.getElementById("ruecksetzen").addEventListener("click", () => {
+      if (!confirm("Beide Urteile zu diesem Kandidaten löschen? Der Chart wird wieder verdeckt.")) return;
+      delete urteile[k.id]; sichere(); liste(); detail();
+    });
+    zeichne();
+  }
+  function setzeTrade(wert) {
+    const k = KANDIDATEN[aktiv], u = urteil(k.id);
+    if (u.trade) return;
+    const notiz = document.getElementById("tradenotiz");
+    u.trade = wert; u.trade_am = new Date().toISOString();
+    u.trade_notiz = notiz ? notiz.value.trim() : "";
+    sichere(); liste(); detail();
+  }
+  function schritt(r) {
+    const ids = sichtbare();
+    if (!ids.length) return;
+    const pos = ids.indexOf(aktiv);
+    const neu = pos < 0 ? ids[0] : ids[Math.max(0, Math.min(ids.length - 1, pos + r))];
+    zeige(neu);
+  }
+  function naechsterOffener() {
+    for (let s = 1; s <= KANDIDATEN.length; s++) {
+      const i = (aktiv + s) % KANDIDATEN.length, u = urteile[KANDIDATEN[i].id] || {};
+      if (!u.trade || !u.ergebnis) { zeige(i); return; }
+    }
+  }
+
+  // ---------- Chart ----------
+  const F = {};
+  const lies = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  function farben() {
+    for (const n of ["panel","sunk","line","ink2","ink3","bull","bear","ema5","ema20","rsi","hit","hit-soft","after"])
+      F[n] = lies("--" + n);
+  }
+  let geo = null;
+  function zeichne() {
+    const cv = document.getElementById("chart");
+    if (!cv) return;
+    const k = KANDIDATEN[aktiv], S = D.serien[k.symbol], u = urteile[k.id] || {};
+    const bis = u.trade ? S.c.length - 1 : k.i;
+    const von = Math.max(0, k.i - fenster);
+    const n = bis - von + 1;
+    const dpr = window.devicePixelRatio || 1;
+    const breite = cv.parentElement.clientWidth, hoehe = Math.max(380, Math.min(560, window.innerHeight * .55));
+    cv.style.height = hoehe + "px";
+    cv.width = Math.round(breite * dpr); cv.height = Math.round(hoehe * dpr);
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const RECHTS = 58, OBEN = 12, UNTEN = 22;
+    const flaeche = breite - RECHTS - 8;
+    const b = flaeche / Math.max(n, 1);
+    const preisU = Math.round(hoehe * .72) - 8, rsiO = Math.round(hoehe * .72) + 12;
+    let lo = Infinity, hi = -Infinity;
+    for (let j = von; j <= bis; j++) {
+      lo = Math.min(lo, S.l[j]); hi = Math.max(hi, S.h[j]);
+      for (const v of [S.e5[j], S.e20[j]]) if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    }
+    const luft = (hi - lo) * .06 || 1; lo -= luft; hi += luft;
+    const x = j => 8 + (j - von + .5) * b;
+    const yP = v => OBEN + (1 - (v - lo) / (hi - lo)) * (preisU - OBEN);
+    const yR = v => rsiO + (1 - v / 100) * (hoehe - UNTEN - rsiO);
+    geo = { von, bis, b, x };
+    ctx.fillStyle = F.panel; ctx.fillRect(0, 0, breite, hoehe);
+    ctx.fillStyle = F.sunk; ctx.fillRect(0, rsiO - 6, breite - RECHTS, hoehe - UNTEN - rsiO + 6);
+    if (bis > k.i) { ctx.fillStyle = F.after; ctx.fillRect(x(k.i) + b / 2, OBEN, x(bis) - x(k.i), hoehe - UNTEN - OBEN); }
+    ctx.fillStyle = F["hit-soft"]; ctx.fillRect(x(k.i) - b / 2, OBEN, Math.max(b, 3), hoehe - UNTEN - OBEN);
+    // Raster
+    const roh = (hi - lo) / 6, g = Math.pow(10, Math.floor(Math.log10(roh)));
+    const schritt = [1, 2, 2.5, 5, 10].map(m => m * g).find(v => v >= roh) || g * 10;
+    ctx.strokeStyle = F.line; ctx.lineWidth = 1; ctx.font = "400 11px ui-monospace, Menlo, monospace";
+    ctx.textBaseline = "middle"; ctx.fillStyle = F.ink2;
+    for (let v = Math.ceil(lo / schritt) * schritt; v <= hi; v += schritt) {
+      const y = Math.round(yP(v)) + .5;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(breite - RECHTS, y); ctx.stroke();
+      ctx.fillText(v.toFixed(v >= 100 ? 0 : 1), breite - RECHTS + 6, y);
+    }
+    for (const st of [30, 50, 70]) {
+      const y = Math.round(yR(st)) + .5;
+      ctx.setLineDash(st === 50 ? [] : [3, 3]);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(breite - RECHTS, y); ctx.stroke();
+      ctx.fillStyle = F.ink3; ctx.fillText(String(st), breite - RECHTS + 6, y);
+    }
+    ctx.setLineDash([]);
+    // Monatsgrenzen
+    ctx.textBaseline = "top";
+    let letzter = "";
+    for (let j = von; j <= bis; j++) {
+      const d = new Date(S.t[j] * 1000), m = d.getFullYear() + "-" + (d.getMonth() + 1);
+      if (m === letzter) continue;
+      const erster = letzter === ""; letzter = m;
+      if (erster) continue;
+      const xx = Math.round(x(j) - b / 2) + .5;
+      ctx.strokeStyle = F.line; ctx.beginPath(); ctx.moveTo(xx, OBEN); ctx.lineTo(xx, hoehe - UNTEN); ctx.stroke();
+      ctx.fillStyle = F.ink3;
+      ctx.fillText(d.toLocaleDateString("de-DE", { month: "short", year: "2-digit" }), xx + 4, hoehe - UNTEN + 5);
+    }
+    // Kerzen
+    const koerper = Math.max(1, b * .7);
+    for (let j = von; j <= bis; j++) {
+      const c = S.c[j] >= S.o[j] ? F.bull : F.bear, xm = Math.round(x(j)) + .5;
+      ctx.strokeStyle = c; ctx.fillStyle = c;
+      ctx.beginPath(); ctx.moveTo(xm, yP(S.h[j])); ctx.lineTo(xm, yP(S.l[j])); ctx.stroke();
+      const yo = yP(Math.max(S.o[j], S.c[j])), yc = yP(Math.min(S.o[j], S.c[j]));
+      ctx.fillRect(x(j) - koerper / 2, yo, koerper, Math.max(1, yc - yo));
+    }
+    const linie = (feld, farbe, y) => {
+      ctx.strokeStyle = farbe; ctx.lineWidth = 1.5; ctx.beginPath();
+      let offen = false;
+      for (let j = von; j <= bis; j++) {
+        const v = S[feld][j];
+        if (v == null) { offen = false; continue; }
+        offen ? ctx.lineTo(x(j), y(v)) : (ctx.moveTo(x(j), y(v)), offen = true);
+      }
+      ctx.stroke();
+    };
+    linie("e5", F.ema5, yP); linie("e20", F.ema20, yP); linie("rsi", F.rsi, yR); linie("rma", F.ink3, yR);
+    // Signalfeuerungen der Pruefung an dieser Kerze
+    ctx.fillStyle = F.hit;
+    const gesehen = {};
+    for (const f of k.feuerungen) {
+      if (f.i < von || f.i > bis) continue;
+      const stapel = gesehen[f.i] = (gesehen[f.i] || 0) + 1;
+      const xx = x(f.i), y = preisU + 2 - (stapel - 1) * 9;
+      ctx.beginPath(); ctx.moveTo(xx, y - 7); ctx.lineTo(xx - 4, y); ctx.lineTo(xx + 4, y); ctx.closePath(); ctx.fill();
+    }
+    if (hover >= von && hover <= bis) {
+      const xx = Math.round(x(hover)) + .5;
+      ctx.strokeStyle = F.ink3; ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(xx, OBEN); ctx.lineTo(xx, hoehe - UNTEN); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  document.addEventListener("mousemove", e => {
+    const cv = document.getElementById("chart"), tip = document.getElementById("tip");
+    if (!cv || !geo || e.target !== cv) { if (tip) tip.classList.remove("an"); return; }
+    const r = cv.getBoundingClientRect();
+    const j = geo.von + Math.floor((e.clientX - r.left - 8) / geo.b);
+    if (j < geo.von || j > geo.bis) { tip.classList.remove("an"); hover = -1; zeichne(); return; }
+    hover = j; zeichne();
+    const k = KANDIDATEN[aktiv], S = D.serien[k.symbol];
+    const feuer = k.feuerungen.filter(f => f.i === j).map(f => "&bull; " + esc(kriterium(f.typ)));
+    tip.innerHTML = `<b>${tag(S.t[j])} &middot; ${S.d[j]}. Tageskerze</b><br>` +
+      `O ${zahl(S.o[j])} H ${zahl(S.h[j])}<br>L ${zahl(S.l[j])} <b>C ${zahl(S.c[j])}</b><br>` +
+      `EMA5 ${zahl(S.e5[j])} EMA20 ${zahl(S.e20[j])}<br>RSI ${zahl(S.rsi[j], 1)} MA ${zahl(S.rma[j], 1)}` +
+      (j === k.i ? "<br><b>Entscheidungskerze des Laufs</b>" : "") + (feuer.length ? "<br>" + feuer.join("<br>") : "");
+    tip.classList.add("an");
+    let left = e.clientX - r.left + 14;
+    if (left + tip.offsetWidth > r.width) left -= tip.offsetWidth + 28;
+    tip.style.left = left + "px"; tip.style.top = Math.max(4, e.clientY - r.top - tip.offsetHeight / 2) + "px";
+  });
+
+  // ---------- Export und Import ----------
+  document.getElementById("export").addEventListener("click", () => {
+    const eintraege = KANDIDATEN.filter(k => urteile[k.id] && urteile[k.id].trade).map(k => {
+      const u = urteile[k.id], S = D.serien[k.symbol];
+      return { screening_result_id: k.id, analysis_run_id: k.lauf, symbol: k.symbol,
+        lauf_start: k.lauf_start, entscheidungskerze: new Date(S.t[k.i] * 1000).toISOString(),
+        schluss: k.schluss, regelversion: k.regel, signale: k.signale,
+        heutige_regel_kandidat: k.heute.kandidat, heutige_regel_grund: k.heute.grund,
+        trade: u.trade, trade_notiz: u.trade_notiz || "", trade_am: u.trade_am,
+        ergebnis: u.ergebnis || null, ergebnis_notiz: u.ergebnis_notiz || "", ergebnis_am: u.ergebnis_am || null };
+    });
+    const datei = { format: "ata-kandidatendurchsicht", version: 1, exportiert: new Date().toISOString(),
+      seite_erzeugt: D.erzeugt, regelversion_heute: D.regelversion, bewertungen: eintraege };
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(datei, null, 2)], { type: "application/json" }));
+    a.download = `kandidatendurchsicht-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click(); URL.revokeObjectURL(a.href);
+    ungesichert = 0; kopf();
+  });
+  document.getElementById("importknopf").addEventListener("click", () => document.getElementById("import").click());
+  document.getElementById("import").addEventListener("change", async e => {
+    const datei = e.target.files[0];
+    if (!datei) return;
+    try {
+      const inhalt = JSON.parse(await datei.text());
+      if (inhalt.format !== "ata-kandidatendurchsicht") throw new Error("unbekanntes Format");
+      let n = 0;
+      for (const b of inhalt.bewertungen) {
+        if (!b.screening_result_id || !TRADE[b.trade]) continue;
+        urteile[b.screening_result_id] = { trade: b.trade, trade_notiz: b.trade_notiz || "", trade_am: b.trade_am,
+          ergebnis: ERGEBNIS[b.ergebnis] ? b.ergebnis : undefined, ergebnis_notiz: b.ergebnis_notiz || "",
+          ergebnis_am: b.ergebnis_am || undefined };
+        n += 1;
+      }
+      sichere(); ungesichert = 0; kopf(); liste(); detail();
+      alert(`${n} Bewertung(en) übernommen.`);
+    } catch (fehler) { alert("Import fehlgeschlagen: " + fehler.message); }
+    e.target.value = "";
+  });
+
+  // ---------- Tastatur ----------
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT" || e.metaKey || e.ctrlKey) return;
+    const k = KANDIDATEN[aktiv], u = k ? (urteile[k.id] || {}) : {};
+    const taste = e.key.toLowerCase();
+    if (!u.trade && ({ j: "ja", n: "nein", u: "unsicher" })[taste]) setzeTrade(({ j: "ja", n: "nein", u: "unsicher" })[taste]);
+    else if (e.key === "ArrowRight") schritt(1);
+    else if (e.key === "ArrowLeft") schritt(-1);
+  });
+
+  document.getElementById("filter").addEventListener("change", () => {
+    const ids = sichtbare();
+    if (ids.length && !ids.includes(aktiv)) aktiv = ids[0];
+    liste(); detail();
+  });
+  window.addEventListener("resize", zeichne);
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { farben(); zeichne(); });
+  document.getElementById("stand").textContent =
+    `Stand ${new Date(D.erzeugt).toLocaleString("de-DE")} \u00b7 Regel heute ${D.regelversion}`;
+  farben(); kopf();
+  const ersterOffen = KANDIDATEN.findIndex(k => !(urteile[k.id] || {}).trade);
+  zeige(ersterOffen < 0 ? 0 : ersterOffen);
+})();
+</script>
+</body>
+</html>

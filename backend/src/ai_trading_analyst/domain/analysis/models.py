@@ -20,7 +20,7 @@ from ai_trading_analyst.domain.fundamentals import FundamentalSnapshot
 from ai_trading_analyst.domain.options import OptionsAnalysis
 from ai_trading_analyst.domain.research import ResearchReport
 from ai_trading_analyst.domain.scoring import RecommendationResult, ScoreResult
-from ai_trading_analyst.domain.screening import ScreeningResult
+from ai_trading_analyst.domain.screening import ScreeningResult, SignalType
 from ai_trading_analyst.domain.technical import TechnicalAssessment, TechnicalSnapshot
 
 
@@ -167,6 +167,27 @@ class StockScreeningOutcome:
     Chartauswertung, ohne zusaetzlichen Abruf. Reicht die Historie im
     Betrachtungsfenster nicht, bleibt das Feld leer und der Bericht weist
     Punkt 5 als Luecke aus."""
+
+
+@dataclass(frozen=True, slots=True)
+class RecordedCandidate:
+    """Ein gespeicherter Kandidat, so wie ihn sein Lauf entschieden hat.
+
+    Lesemodell fuer die Kandidatendurchsicht: nur, was der Lauf damals
+    festgehalten hat -- keine Neuberechnung. ``decision_candle_at`` und
+    ``close_at_decision`` stammen aus der Chartauswertung des Laufs und
+    fehlen bei Kandidaten, die vor ihr entstanden sind.
+    """
+
+    screening_result_id: uuid.UUID
+    analysis_run_id: uuid.UUID
+    run_started_at: datetime
+    symbol: str
+    evaluated_at: datetime
+    signal_rule_version: str
+    fired_signals: frozenset[SignalType]
+    decision_candle_at: datetime | None
+    close_at_decision: float | None
 
 
 @dataclass(frozen=True, slots=True)

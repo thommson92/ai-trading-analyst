@@ -181,6 +181,7 @@ from ai_trading_analyst.domain.scoring import ANALYST_BUY_SHARE_LABEL, analyst_b
 from ai_trading_analyst.domain.screening import (
     SIGNAL_RULE_VERSION,
     CandidateRuleParameters,
+    CandleSeries,
     IndicatorValues,
     IntradayBar,
     ScreeningStatus,
@@ -231,6 +232,10 @@ from ai_trading_analyst.infrastructure.watchlists import (
 )
 from ai_trading_analyst.observability.logging_setup import configure_logging, get_logger
 from ai_trading_analyst.observability.secret_redaction import redact_registered
+from ai_trading_analyst.presentation.candidate_review import (
+    build_review_payload,
+    render_review_html,
+)
 from ai_trading_analyst.presentation.report_text import render_run
 from ai_trading_analyst.presentation.validation_chart import (
     build_chart_payload,
@@ -1781,6 +1786,97 @@ def command_chart(args: argparse.Namespace) -> int:
             provider.close()
 
     return 0 if geschrieben else 1
+
+
+def command_candidate_review(args: argparse.Namespace) -> int:
+    """Schreibt die Kandidatendurchsicht: jeder gemeldete Kandidat als HTML.
+
+    Liest wie ``chart`` den gespeicherten Bestand und baut keine
+    TWS-Verbindung auf. Die Seite zeigt je Kandidat zuerst nur den Chart bis
+    zur Entscheidungskerze seines Laufs; die Urteile entstehen im Browser.
+    """
+    loaded = load_config(args.config)
+    config = loaded.config
+    indicators = config.require_indicators()
+    configure_logging(LoggingConfig(level="WARNING", format="console"))
+
+    if args.provider is not None:
+        market_data = config.market_data.model_copy(update={"provider": args.provider})
+        config = config.model_copy(update={"market_data": market_data})
+    if config.market_data.provider != "ibkr":
+        print(
+            "market_data.provider steht auf "
+            f"'{config.market_data.provider}'. Die Durchsicht zeigt den gespeicherten "
+            "Bestand -- '--provider ibkr' mitgeben.",
+            file=sys.stderr,
+        )
+        return 2
+    market_data = config.market_data.model_copy(update={"source": "stored"})
+    config = config.model_copy(update={"market_data": market_data})
+
+    engine = _open_database()
+    if engine is None:
+        return 2
+    session_factory = build_session_factory(engine)
+
+    def uow_factory() -> UnitOfWork:
+        return SqlAlchemyUnitOfWork(session_factory)
+
+    with uow_factory() as uow:
+        kandidaten = uow.screening_results.list_candidates()
+    if not kandidaten:
+        print("Es ist noch kein Kandidat gespeichert.", file=sys.stderr)
+        return 1
+
+    provider = build_market_data_provider(
+        config, indicators, project_root(loaded.source_path), uow_factory=uow_factory
+    )
+    rule = CandidateRuleParameters(
+        required_crossing_signals=config.screening.required_crossing_signals,
+        signal_lookback_previous_candles=config.screening.signal_lookback_previous_candles,
+        warmup_candles=indicators.warmup_candles,
+    )
+
+    reihen: dict[str, CandleSeries] = {}
+    fehlend: dict[str, str] = {}
+    symbole = sorted({kandidat.symbol for kandidat in kandidaten})
+    print(f"{len(kandidaten)} Kandidaten aus {len(symbole)} Aktien -- lade die Kerzenreihen ...")
+    try:
+        aktien = {stock.symbol: stock for stock in provider.list_stocks()}
+        for nummer, symbol in enumerate(symbole, start=1):
+            stock = aktien.get(symbol)
+            if stock is None:
+                fehlend[symbol] = "nicht mehr in der Watchlist"
+                continue
+            try:
+                reihen[symbol] = provider.get_candle_series(stock)
+            except MarketDataProviderError as fehler:
+                fehlend[symbol] = str(fehler)
+            if nummer % 25 == 0:
+                print(f"  {nummer}/{len(symbole)}")
+    finally:
+        if isinstance(provider, IbkrMarketDataProvider):
+            provider.close()
+
+    payload = build_review_payload(
+        kandidaten,
+        reihen,
+        fehlend,
+        rule,
+        candle_minutes=config.market.timeframe_minutes,
+        lead_candles=args.lead_candles,
+        generated_at=datetime.now(UTC),
+    )
+    ziel = Path(args.output)
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    ziel.write_text(render_review_html(payload), encoding="utf-8")
+    print(
+        f"{len(payload['kandidaten'])} Kandidaten mit Chart, "
+        f"{len(payload['ohne_kerze'])} ohne -> {ziel.resolve()}"
+    )
+    for eintrag in payload["ohne_kerze"]:
+        print(f"  ohne Chart: {eintrag['symbol']} ({eintrag['bewertet'][:10]}): {eintrag['grund']}")
+    return 0
 
 
 def _volatilitaetsfenster(roh: str) -> int:
@@ -4950,6 +5046,32 @@ def build_parser() -> argparse.ArgumentParser:
         help="Uebersteuert market_data.provider nur fuer diesen Lauf.",
     )
     chart.set_defaults(handler=command_chart)
+
+    review = subparsers.add_parser(
+        "candidate-review",
+        help=(
+            "Kandidatendurchsicht als HTML -- jeder gemeldete Kandidat, "
+            "zuerst blind bis zur Entscheidungskerze."
+        ),
+    )
+    review.add_argument(
+        "--output",
+        default="kandidatendurchsicht.html",
+        help="Zieldatei (Vorgabe: kandidatendurchsicht.html).",
+    )
+    review.add_argument(
+        "--lead-candles",
+        type=_positive_count,
+        default=250,
+        help="Kerzen vor der Entscheidungskerze, die die Seite mitbringt (Vorgabe: 250).",
+    )
+    review.add_argument(
+        "--provider",
+        choices=("fixture", "ibkr"),
+        default=None,
+        help="Uebersteuert market_data.provider nur fuer diesen Lauf.",
+    )
+    review.set_defaults(handler=command_candidate_review)
 
     technical = subparsers.add_parser(
         "technical",

@@ -74,7 +74,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-ai_trading_analyst = ["infrastructure/fixtures/data/**/*.json"]
+ai_trading_analyst = ["infrastructure/fixtures/data/**/*.json", "presentation/*.html"]
 
 [tool.ruff]
 line-length = 100

@@ -2805,3 +2805,69 @@ class TestUebersichtsabfragen:
 
         assert [e.evaluated_at for e in juengste[stock.id]] == [neu]
         assert stock.id not in episoden_stand
+
+
+class TestAlleKandidaten:
+    """``list_candidates`` -- die Grundlage der Kandidatendurchsicht."""
+
+    def test_liefert_jeden_kandidaten_mit_signalen_und_entscheidungskerze(
+        self, uow_factory: UowFactory
+    ) -> None:
+        stock = make_stock("DURCHSICHT")
+        frueh, spaet = make_run(), make_run()
+        kerze = datetime(2026, 10, 12, 13, 30, tzinfo=UTC)
+        mit_chart = StockScreeningOutcome(
+            analysis_run_id=spaet.id,
+            stock=stock,
+            result=ScreeningResult(
+                status=ScreeningStatus.CANDIDATE,
+                fired_signal_types=frozenset({SignalType.RSI_CROSS, SignalType.EMA5_EMA20_CROSS}),
+                signal_events=(
+                    SignalEvent(signal_type=SignalType.RSI_CROSS, candle_index=250),
+                    SignalEvent(signal_type=SignalType.EMA5_EMA20_CROSS, candle_index=252),
+                ),
+            ),
+            decision_candle_index=252,
+            evaluated_at=datetime(2026, 10, 12, 17, 5, tzinfo=UTC),
+            signal_rule_version=SIGNAL_RULE_VERSION,
+            technical=TechnicalSnapshot(
+                status=TechnicalStatus.COMPLETED,
+                evaluated_at=datetime(2026, 10, 12, 17, 5, tzinfo=UTC),
+                close=123.45,
+                candle_timestamp=kerze,
+            ),
+        )
+        ohne_chart = replace(
+            make_outcome(stock, ScreeningStatus.CANDIDATE, analysis_run_id=frueh.id),
+            evaluated_at=datetime(2026, 9, 2, 17, 5, tzinfo=UTC),
+            signal_rule_version="alt",
+        )
+        kein_kandidat = make_outcome(
+            make_stock("DURCHSICHT-NEIN"), ScreeningStatus.NOT_CANDIDATE, analysis_run_id=frueh.id
+        )
+
+        with uow_factory() as uow:
+            uow.stocks.add(stock)
+            uow.stocks.add(kein_kandidat.stock)
+            uow.analysis_runs.add(frueh)
+            uow.analysis_runs.add(spaet)
+            uow.screening_results.add(mit_chart)
+            uow.screening_results.add(ohne_chart)
+            uow.screening_results.add(kein_kandidat)
+            uow.commit()
+
+        with uow_factory() as uow:
+            kandidaten = uow.screening_results.list_candidates()
+
+        # Aelteste zuerst, Nichtkandidaten gar nicht.
+        assert [k.analysis_run_id for k in kandidaten] == [frueh.id, spaet.id]
+        alt, neu = kandidaten
+        assert alt.signal_rule_version == "alt"
+        assert alt.fired_signals == frozenset()
+        assert alt.decision_candle_at is None
+        assert alt.close_at_decision is None
+        assert neu.symbol == "DURCHSICHT"
+        assert neu.run_started_at == spaet.started_at
+        assert neu.fired_signals == {SignalType.RSI_CROSS, SignalType.EMA5_EMA20_CROSS}
+        assert neu.decision_candle_at == kerze
+        assert neu.close_at_decision == 123.45
