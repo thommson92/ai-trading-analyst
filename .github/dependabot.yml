@@ -15,6 +15,16 @@ updates:
       interval: monthly
     open-pull-requests-limit: 3
     groups:
+      # `react` und `react-dom` muessen exakt dieselbe Fassung haben, sonst
+      # bricht der Bau ab. Einzeln angehoben ist der PR immer rot (#101).
+      # Steht vor `werkzeuge`: Die erste passende Gruppe gewinnt, und die
+      # Typen gehoeren zu ihrer Bibliothek.
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
       # Ein PR statt fuenf: Die Entwicklungswerkzeuge haengen aneinander,
       # und einzeln aktualisiert brechen sie sich gegenseitig.
       werkzeuge:
