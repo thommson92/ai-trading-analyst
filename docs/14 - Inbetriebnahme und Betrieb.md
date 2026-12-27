@@ -961,15 +961,18 @@ aber weiter.
 `package.json` steht ebenfalls auf 22). Mit einer anderen Hauptversion zu
 bauen hieße, einen Export auszuliefern, den die CI nie geprüft hat.
 
-**Innerhalb von 22 mindestens 22.19.0.** So viel verlangen `wrangler` ab
-4.177 und das mitgebrachte `undici` 8 (Stand 2026-12-27, `npm audit fix`).
-Eine ältere 22er-Fassung fällt **nicht** beim Bauen auf, sondern erst beim
-Upload im Tageslauf: Der Exportschritt startet `wrangler` am Starter
-vorbei, der die Fassung sonst prüfen würde (`wrangler_befehl` in
-`infrastructure/publishing/upload.py`), und `undici` bricht dann beim Laden
-mit `Cannot read properties of undefined (reading 'bind')` ab — ihm fehlt
-`zlib.createZstdDecompress`. Zeigt `node --version` weniger, die
-Installation unten erneut ausführen; sie holt die jüngste 22er-LTS-Fassung.
+**Innerhalb von 22 mindestens 22.19.0.** So viel verlangen `wrangler`
+(seit 4.173, eingesetzt ist 4.177) und das mitgebrachte `undici` 8 (Stand
+2026-12-27, `npm audit fix`). Eine ältere 22er-Fassung **bricht den Bau
+nicht ab**: `npm ci` warnt nur (`EBADENGINE`), und `npm run build` braucht
+`undici` gar nicht. Scheitern würde erst der Upload im Tageslauf: Der
+Exportschritt startet `wrangler` am Starter vorbei, der die Fassung sonst
+prüfen würde (`wrangler_befehl` in `infrastructure/publishing/upload.py`),
+und `undici` bricht dann beim Laden mit `Cannot read properties of
+undefined (reading 'bind')` ab — ihm fehlt `zlib.createZstdDecompress`.
+Dasselbe gilt für Node 23 bis 23.7, obwohl die Zahl größer ist. Zeigt
+`node --version` weniger als 22.19, die Installation unten erneut
+ausführen; sie holt die jüngste 22er-LTS-Fassung.
 
 Fehlt Node, holt das folgende die jüngste 22er-LTS-Fassung und installiert
 sie still:
@@ -2702,13 +2705,18 @@ Gewissen. Deshalb ein fester Turnus: **quartalsweise, nächster Termin
      `next` 15 (RCE in der Bildoptimierung), `vite`, `undici`, `ws`,
      `sharp`, `cross-spawn`, `tinypool`. `npm audit fix` ohne `--force` hat
      alles bis auf `vitest` 3 innerhalb der bestehenden Bereiche gehoben,
-     darunter `wrangler` 4.135 → 4.177 — und damit die Node-Mindestfassung
+     darunter `wrangler` 4.135 → 4.177 (Untergrenzen von `next` und
+     `wrangler` in `package.json` nachgezogen) — und damit die Node-Mindestfassung
      auf **22.19** (Stufe J, Schritt 1). Für `vitest` 3 gibt es keine
      berichtigte Fassung; gehoben auf **4.1.12**, die kleinste, die beide
      Funde (`tinypool`, `@vitest/mocker`) behebt. `npm audit` schlug
      stattdessen `vitest@2.0.5` vor, das selbst betroffen ist.
-   - **2026-09-01, `postcss`** ≤ 8.5.22 transitiv über Next.js 15: über
-     `overrides` in `package.json` auf `^8.5.23` gehoben, ohne Next 16.
+   - **2026-09-09, `js-yaml`** 4.3.1 transitiv über vitest: über
+     `overrides` auf `^4.3.2` gehoben. Ein `npm audit fix` hätte damals
+     `@vitest/mocker` von seinem `vite` getrennt (Commit 687ed2f).
+   - **2026-09-05, `postcss`** ≤ 8.5.22 transitiv über Next.js 15: über
+     `overrides` in `package.json` auf `^8.5.23` gehoben, ohne Next 16
+     (Commit c373105; am 2026-09-01 zunächst stehen gelassen).
      Steht ein neuer `postcss`-Fund an, zuerst diesen Eintrag prüfen.
    - *`sharp` und `nanoid` am 2026-09-01 ohne Bruch gehoben
      (`npm audit fix`).*

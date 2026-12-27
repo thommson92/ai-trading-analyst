@@ -104,10 +104,11 @@ Netzproblem aus und waere eines.
 _WORKERNAME = re.compile(r"^[a-z0-9_][a-z0-9_-]*$")
 """Was der Anbieter als Worker-Namen annimmt.
 
-Aus der Pruefung des Werkzeugs uebernommen (wrangler 4.135.0): Kleinbuchstaben,
-Ziffern, Bindestrich, Unterstrich. **Keine Punkte** -- und genau daran ist der
-erste Versuch auf dem Server am 2026-09-18 gescheitert, weil in der ``.env``
-die volle Adresse stand statt des Namens davor.
+Aus der Pruefung des Werkzeugs uebernommen (wrangler 4.135.0, in 4.177.0
+unveraendert): Kleinbuchstaben, Ziffern, Bindestrich, Unterstrich. **Keine
+Punkte** -- und genau daran ist der erste Versuch auf dem Server am
+2026-09-18 gescheitert, weil in der ``.env`` die volle Adresse stand statt
+des Namens davor.
 """
 
 _STEUERZEICHEN = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
@@ -145,9 +146,10 @@ def wrangler_befehl(paket: Path) -> list[str]:
     niemand mehr schliesst. Gemessen am 2026-09-18.
 
     Der Preis ist die Node-Version, die der Starter sonst prueft: `wrangler`
-    verlangt mindestens 22.19 (seit 4.177; `undici` 8 braucht zstd in
-    ``zlib``). Dieselbe Fassung verlangt Doc 14, Stufe J, Schritt 1, und
-    dieselbe Hauptversion baut die CI -- geprueft wird sie dort, nicht hier.
+    verlangt in der 22er-Linie mindestens 22.19 (seit 4.173; `undici` 8
+    braucht zstd in ``zlib``, das auch Node 23 bis 23.7 fehlt). Dieselbe
+    Fassung verlangt Doc 14, Stufe J, Schritt 1, und dieselbe Hauptversion
+    baut die CI -- geprueft wird sie dort, nicht hier.
 
     Raises:
         DashboardUploadError: wenn das Werkzeug fehlt oder anders aussieht
