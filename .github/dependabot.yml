@@ -25,10 +25,27 @@ updates:
           - react-dom
           - '@types/react'
           - '@types/react-dom'
+      # Das Lint-Plugin gehoert zu genau der Next-Hauptversion daneben.
+      next:
+        patterns:
+          - next
+          - '@next/eslint-plugin-next'
       # Ein PR statt fuenf: Die Entwicklungswerkzeuge haengen aneinander,
       # und einzeln aktualisiert brechen sie sich gegenseitig.
       werkzeuge:
         dependency-type: development
+    # Hauptversionen, die heute nicht gehen. Ohne diese Liste ist der
+    # Sammel-PR `werkzeuge` jeden Monat rot (#106, #113).
+    ignore:
+      # typescript-eslint verlangt TypeScript < 6.1.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # Die Typen folgen der Node-Hauptversion des Servers (22).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # jsdom 31 verlangt Node >= 22.22.2, zugesagt ist 22.19.
+      - dependency-name: jsdom
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /

@@ -169,7 +169,7 @@ backend/          Python 3.12/3.13, FastAPI-Anwendung
     unit/           Fachliche Einzeltests, keine Datenbank
     integration/    Repositories, Migration, API -- echtes PostgreSQL
     architecture/   Schichtgrenzen (bricht bei Verstoß die CI)
-frontend/         Next.js 15, TypeScript strict
+frontend/         Next.js 16, TypeScript strict
 config/           default.yaml — fachliche Konfiguration ohne Geheimnisse
 docs/             Fachdokumente 01–14 (14: Inbetriebnahme und Betrieb)
 docs/adr/         Architecture Decision Records
