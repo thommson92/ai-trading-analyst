@@ -5,7 +5,7 @@
 Der Kerzenchart der Einzelaktie nutzt **Lightweight Charts** von TradingView,
 lizenziert unter der Apache License 2.0 (ADR 0064).
 
-Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/
+Copyright (c) 2026 TradingView, Inc. https://www.tradingview.com/
 
 Licensed under the Apache License, Version 2.0 (the "License"); you may not
 use this file except in compliance with the License. You may obtain a copy of

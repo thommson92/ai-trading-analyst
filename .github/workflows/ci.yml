@@ -202,6 +202,43 @@ jobs:
       - name: Build
         run: npm run build
 
+  # Der Tageslauf baut die Oberflaeche auf dem Windows-Server. Next baut mit
+  # Turbopack, und das braucht dort ein eigenes natives Paket -- ohne das
+  # bricht der Bau ab, statt auszuweichen.
+  frontend-windows:
+    name: Frontend unter Windows (Build)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: frontend
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Abhaengigkeiten installieren
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Build der verschluesselten Fassung
+        env:
+          NEXT_PUBLIC_DATENMODUS: verschluesselt
+        run: |
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path out-verschluesselt/index.html)) {
+            Write-Error "out-verschluesselt/index.html fehlt"
+            exit 1
+          }
+
   secrets:
     name: Keine Geheimnisse im Repository
     runs-on: ubuntu-latest
