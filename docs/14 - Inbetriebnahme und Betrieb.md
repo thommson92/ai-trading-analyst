@@ -961,6 +961,16 @@ aber weiter.
 `package.json` steht ebenfalls auf 22). Mit einer anderen Hauptversion zu
 bauen hieße, einen Export auszuliefern, den die CI nie geprüft hat.
 
+**Innerhalb von 22 mindestens 22.19.0.** So viel verlangen `wrangler` ab
+4.177 und das mitgebrachte `undici` 8 (Stand 2026-12-27, `npm audit fix`).
+Eine ältere 22er-Fassung fällt **nicht** beim Bauen auf, sondern erst beim
+Upload im Tageslauf: Der Exportschritt startet `wrangler` am Starter
+vorbei, der die Fassung sonst prüfen würde (`wrangler_befehl` in
+`infrastructure/publishing/upload.py`), und `undici` bricht dann beim Laden
+mit `Cannot read properties of undefined (reading 'bind')` ab — ihm fehlt
+`zlib.createZstdDecompress`. Zeigt `node --version` weniger, die
+Installation unten erneut ausführen; sie holt die jüngste 22er-LTS-Fassung.
+
 Fehlt Node, holt das folgende die jüngste 22er-LTS-Fassung und installiert
 sie still:
 
@@ -2683,25 +2693,25 @@ Gewissen. Deshalb ein fester Turnus: **quartalsweise, nächster Termin
    genutzt wird. Die offenen Meldungen gehören einmal je Turnus angesehen
    und beschieden: aktualisieren, oder mit Begründung stehen lassen.
 
-   **Offen stehen gelassen (Stand 2026-09-01):** `postcss` bis
-   einschließlich 8.5.22, vier Advisories (XSS über unmaskiertes `</style>`
-   und dreimal Dateizugriff über eine `sourceMappingURL` in
-   CSS-Kommentaren), transitiv über Next.js 15. Die Fassung dagegen ist
-   **Next 16** und damit ein Bruch.
+   **Offen stehen gelassen (Stand 2026-12-27): auf der npm-Seite nichts.**
+   `npm audit` meldet keinen Fund.
 
-   Warum das vertretbar ist: `postcss` läuft ausschließlich zur Bauzeit und
-   ausschließlich über **eigenes** CSS (`src/app/globals.css`). Alle vier
-   Advisories setzen voraus, dass ein Angreifer die verarbeitete CSS-Quelle
-   beeinflusst. Träte das ein, hätte er bereits Schreibzugriff auf das
-   Repository — dann ist `postcss` das kleinste Problem.
+   Bisher Beschiedenes, damit ein wiederkehrender Fund wiedererkannt wird:
 
-   **Solange der Punkt steht, meldet die npm-Hälfte der Prüfung dauerhaft
-   rot** — wer sie ansieht, muss wissen, dass das dieser eine bekannte Fund
-   ist und nicht ein neuer. Beim nächsten Turnus neu zu bewerten, dann
-   zusammen mit dem Sprung auf Next 16.
-
-   *`sharp` und `nanoid` standen hier ebenfalls; beide sind am 2026-09-01
-   ohne Bruch gehoben worden (`npm audit fix`).*
+   - **2026-12-27, 23 npm-Funde** (5 critical, 9 high, 9 moderate) — u. a.
+     `next` 15 (RCE in der Bildoptimierung), `vite`, `undici`, `ws`,
+     `sharp`, `cross-spawn`, `tinypool`. `npm audit fix` ohne `--force` hat
+     alles bis auf `vitest` 3 innerhalb der bestehenden Bereiche gehoben,
+     darunter `wrangler` 4.135 → 4.177 — und damit die Node-Mindestfassung
+     auf **22.19** (Stufe J, Schritt 1). Für `vitest` 3 gibt es keine
+     berichtigte Fassung; gehoben auf **4.1.12**, die kleinste, die beide
+     Funde (`tinypool`, `@vitest/mocker`) behebt. `npm audit` schlug
+     stattdessen `vitest@2.0.5` vor, das selbst betroffen ist.
+   - **2026-09-01, `postcss`** ≤ 8.5.22 transitiv über Next.js 15: über
+     `overrides` in `package.json` auf `^8.5.23` gehoben, ohne Next 16.
+     Steht ein neuer `postcss`-Fund an, zuerst diesen Eintrag prüfen.
+   - *`sharp` und `nanoid` am 2026-09-01 ohne Bruch gehoben
+     (`npm audit fix`).*
 
 Dazu zwei Punkte aus dem Sicherungsabschnitt:
 

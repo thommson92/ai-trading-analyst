@@ -145,8 +145,9 @@ def wrangler_befehl(paket: Path) -> list[str]:
     niemand mehr schliesst. Gemessen am 2026-09-18.
 
     Der Preis ist die Node-Version, die der Starter sonst prueft: `wrangler`
-    verlangt mindestens 22. Dieselbe Fassung verlangt Doc 14, Stufe J,
-    Schritt 1, und dieselbe baut die CI -- geprueft wird sie dort, nicht hier.
+    verlangt mindestens 22.19 (seit 4.177; `undici` 8 braucht zstd in
+    ``zlib``). Dieselbe Fassung verlangt Doc 14, Stufe J, Schritt 1, und
+    dieselbe Hauptversion baut die CI -- geprueft wird sie dort, nicht hier.
 
     Raises:
         DashboardUploadError: wenn das Werkzeug fehlt oder anders aussieht
