@@ -182,7 +182,7 @@ Bei Widersprüchen zwischen den Fachdokumenten ist
 ## Einrichtung
 
 Vorausgesetzt: Python 3.12 auf dem Entwicklungsrechner, **3.13 auf dem
-Windows-Server**, Node.js 20+. `requires-python` laesst beide zu, und die
+Windows-Server**, Node.js 22 (ab 22.19). `requires-python` laesst beide zu, und die
 CI prueft beide.
 
 ### Backend

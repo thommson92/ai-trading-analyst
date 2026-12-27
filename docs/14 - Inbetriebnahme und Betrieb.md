@@ -2714,6 +2714,8 @@ Gewissen. Deshalb ein fester Turnus: **quartalsweise, nächster Termin
    - **2026-09-09, `js-yaml`** 4.3.1 transitiv über vitest: über
      `overrides` auf `^4.3.2` gehoben. Ein `npm audit fix` hätte damals
      `@vitest/mocker` von seinem `vite` getrennt (Commit 687ed2f).
+     Am 2026-12-27 entfallen: Mit ESLint 10 ist `js-yaml` nicht mehr in
+     der Lock-Datei, der Override ist entfernt.
    - **2026-09-05, `postcss`** ≤ 8.5.22 transitiv über Next.js 15: über
      `overrides` in `package.json` auf `^8.5.23` gehoben, ohne Next 16
      (Commit c373105; am 2026-09-01 zunächst stehen gelassen).
