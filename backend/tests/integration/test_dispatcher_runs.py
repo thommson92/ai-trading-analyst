@@ -119,6 +119,109 @@ class TestZustand:
         assert not repo.is_done(HANDELSTAG, zweite_kerze)
 
 
+class TestTageszusammenfassung:
+    """Die Frage des Waechters: Was geschah an diesem Handelstag?
+
+    Sie kommt ohne ``candle_close`` aus -- der Waechter kennt ihn nicht, weil
+    er am Boersenkalender haengt und der von der TWS kommt.
+    """
+
+    def test_ein_tag_ohne_zeile_hat_keine_versuche(self, repo: Repo) -> None:
+        lage = repo.summary_on(HANDELSTAG)
+        assert lage.attempts == 0
+        assert not lage.succeeded
+        assert not lage.started
+
+    def test_versuche_werden_ueber_alle_kerzen_summiert(self, repo: Repo) -> None:
+        zweite_kerze = KERZE_ZU + timedelta(minutes=195)
+        repo.begin(HANDELSTAG, KERZE_ZU, JETZT)
+        repo.begin(HANDELSTAG, KERZE_ZU, JETZT)
+        repo.begin(HANDELSTAG, zweite_kerze, JETZT)
+
+        lage = repo.summary_on(HANDELSTAG)
+        assert lage.attempts == 3
+        assert lage.started
+        assert not lage.succeeded
+
+    def test_ein_erfolg_an_irgendeiner_kerze_genuegt(self, repo: Repo) -> None:
+        """``bool_or`` und nicht "der letzte": Stehen mehrere Kerzen am Tag,
+        muss die Zusammenfassung "irgendeiner kam durch" sagen."""
+        zweite_kerze = KERZE_ZU + timedelta(minutes=195)
+        repo.begin(HANDELSTAG, KERZE_ZU, JETZT)
+        repo.mark_succeeded(HANDELSTAG, KERZE_ZU, JETZT)
+        repo.begin(HANDELSTAG, zweite_kerze, JETZT)
+
+        assert repo.summary_on(HANDELSTAG).succeeded
+
+    def test_der_fehlertext_kommt_vom_juengsten_versuch(self, repo: Repo) -> None:
+        """**Zwei Kerzen, nicht zweimal dieselbe.** Bei derselben Kerze
+        ueberschriebe der zweite Fehler den ersten in derselben Zeile, und die
+        Sortierung nach ``last_attempt_at`` bliebe ungeprueft."""
+        zweite_kerze = KERZE_ZU + timedelta(minutes=195)
+        spaeter = JETZT + timedelta(minutes=195)
+        repo.begin(HANDELSTAG, KERZE_ZU, JETZT)
+        repo.mark_failed(HANDELSTAG, KERZE_ZU, JETZT, "der aeltere")
+        repo.begin(HANDELSTAG, zweite_kerze, spaeter)
+        repo.mark_failed(HANDELSTAG, zweite_kerze, spaeter, "der juengere")
+
+        assert repo.summary_on(HANDELSTAG).last_error == "der juengere"
+
+    def test_ein_laufender_lauf_wird_als_solcher_ausgewiesen(self, repo: Repo) -> None:
+        repo.begin(HANDELSTAG, KERZE_ZU, JETZT)
+        lage = repo.summary_on(HANDELSTAG)
+        assert lage.running
+        assert lage.running_since is not None
+
+    def test_die_spanne_gehoert_zum_laufenden_versuch(self, repo: Repo) -> None:
+        """**Nicht der erste Versuch des Tages.**
+
+        Der Waechter rechnet aus dieser Spanne, ob ein Lauf haengt. Ueber den
+        ganzen Tag gemittelt waere sie zu lang und gehoerte zur falschen
+        Zeile: Ein um 19:00 gescheiterter Versuch und ein um 21:30 noch
+        arbeitender ergaeben gemeinsam "haengt seit vier Stunden", obwohl der
+        arbeitende seit knapp zwei laeuft. Bei rund 103 Minuten regulaerer
+        Dauer entscheidet genau dieser Unterschied.
+        """
+        zweite_kerze = KERZE_ZU + timedelta(minutes=195)
+        spaeter = JETZT + timedelta(minutes=195)
+        repo.begin(HANDELSTAG, KERZE_ZU, JETZT)
+        repo.mark_failed(HANDELSTAG, KERZE_ZU, JETZT, "TWS weg")
+        repo.begin(HANDELSTAG, zweite_kerze, spaeter)
+
+        lage = repo.summary_on(HANDELSTAG)
+        assert lage.running
+        assert lage.running_since is not None
+        assert lage.running_since.astimezone(UTC) == spaeter.astimezone(UTC)
+
+    def test_ein_beendeter_lauf_laeuft_nicht_mehr(self, repo: Repo) -> None:
+        repo.begin(HANDELSTAG, KERZE_ZU, JETZT)
+        repo.mark_failed(HANDELSTAG, KERZE_ZU, JETZT, "TWS weg")
+        assert not repo.summary_on(HANDELSTAG).running
+
+    def test_eine_abgesetzte_meldung_ist_sichtbar(self, repo: Repo) -> None:
+        """Sonst meldete der Waechter dieselbe Sache ein zweites Mal."""
+        repo.begin(HANDELSTAG, KERZE_ZU, JETZT)
+        repo.mark_failed(HANDELSTAG, KERZE_ZU, JETZT, "TWS weg")
+        assert not repo.summary_on(HANDELSTAG).alerted
+        repo.mark_alert_sent(HANDELSTAG, KERZE_ZU, JETZT)
+        assert repo.summary_on(HANDELSTAG).alerted
+
+    def test_eine_meldung_ohne_versuch_zaehlt_nicht_als_versuch(self, repo: Repo) -> None:
+        """``mark_alert_sent`` legt ohne vorherigen Versuch eine Zeile mit
+        ``attempts = 0`` an -- der Server war aus, oder der Start scheiterte
+        vor dem Programm. Genau der Fall vom 2026-09-22."""
+        repo.mark_alert_sent(HANDELSTAG, KERZE_ZU, JETZT)
+        lage = repo.summary_on(HANDELSTAG)
+        assert lage.attempts == 0
+        assert not lage.started
+        assert lage.alerted
+        assert lage.last_error is not None
+
+    def test_ein_anderer_tag_zaehlt_nicht_mit(self, repo: Repo) -> None:
+        repo.begin(HANDELSTAG, KERZE_ZU, JETZT)
+        assert repo.summary_on(HANDELSTAG - timedelta(days=1)).attempts == 0
+
+
 class TestMeldung:
     def test_ohne_vermerk_gilt_sie_als_nicht_abgesetzt(self, repo: Repo) -> None:
         assert not repo.alert_sent(HANDELSTAG, KERZE_ZU)

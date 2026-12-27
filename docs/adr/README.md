@@ -22,9 +22,9 @@ done | sed 's|.*/||' | grep -oE '^[0-9]{4}' | sort -u | tail -3
 ```
 
 Stand 2026-12-27: hoechste vergebene Nummer **0079**, reserviert bis **0077**,
-naechste freie **0080**. 0070 und 0071 liegen noch auf
-`feature/betrieb-sicherung` und sind damit vergeben, auch wenn `dev` sie
-nicht kennt; 0075 bis 0077 stehen unten in der Tabelle als Reservierung.
+naechste freie **0080**. 0070 und 0071 kamen aus `feature/betrieb-sicherung`
+nach -- genau der Fall, den dieser Abschnitt beschreibt; 0075 bis 0077 stehen
+unten in der Tabelle als Reservierung.
 
 Reservierungen gehoeren in diese Tabelle, bevor der Zweig entsteht -- eine
 Nummer, die nur in einem Plan steht, sieht niemand.
@@ -126,8 +126,8 @@ entsteht ein neues ADR, das das alte ausdruecklich abloest.
 | [0067](0067-jahresreihen-der-fundamentalkennzahlen.md) | Jahresreihen der Fundamentalkennzahlen im Bericht | Angenommen |
 | [0068](0068-export-rechnet-abgeschlossene-laeufe-nicht-neu.md) | Der Export rechnet abgeschlossene Läufe nicht jeden Tag neu | Vorgeschlagen |
 | [0069](0069-backfill-und-analyse-verzahnt.md) | Backfill und Analyse laufen verzahnt statt nacheinander | Vorgeschlagen |
-| 0070 | Sicherung außer Haus | *liegt auf `feature/betrieb-sicherung`* |
-| 0071 | Ein Wächter außerhalb des Laufs | *liegt auf `feature/betrieb-sicherung`* |
+| [0070](0070-sicherung-ausser-haus.md) | Die Sicherung verlässt den Server — verschlüsselt, schreibend, versioniert | Vorgeschlagen |
+| [0071](0071-waechter-ausserhalb-des-laufs.md) | Ein Wächter außerhalb des Laufs, den er überwacht | Vorgeschlagen |
 | [0072](0072-export-uebernimmt-die-kerzenserien-des-laufs.md) | Der Export übernimmt die Kerzenserien des Laufs | Vorgeschlagen |
 | [0073](0073-kein-schritt-verschluckt-einen-lauf.md) | Kein einzelner Schritt verschluckt einen Lauf | Vorgeschlagen |
 | [0074](0074-der-alarm-liegt-nicht-in-der-sperre.md) | Der Alarm liegt nicht in der Sperre | Vorgeschlagen |
@@ -272,3 +272,15 @@ ADR, sobald die nötigen Informationen vorliegen:
   Authentifizierung" aus ADR 0049 gilt jetzt als „der Server bleibt ohne
   Exposition; das Dashboard läuft zusätzlich außerhalb, hinter der
   Anmeldung des Anbieters". ADR 0049 wird nicht rückwirkend geändert.
+
+- **Sicherung außerhalb des primären Datenvolumes** (Doc 10 §15, vierte der
+  fünf Mindestanforderungen) — **vorgeschlagen.** Der Beschluss vom
+  2026-09-01 hatte die Frage ausdrücklich vertagt („Neu zu bewerten nach
+  stabilem Betrieb", Doc 14, Abschnitt „Sicherung"); das Audit vom
+  2026-09-20 führt den Zustand als AUDIT-003-006. Die Bedingung ist erfüllt,
+  und [ADR 0070](0070-sicherung-ausser-haus.md) beantwortet die Frage:
+  S3-kompatibler Objektspeicher, Schreibrecht ohne Löschrecht,
+  Verschlüsselung gegen einen öffentlichen Schlüssel, neunzig Tage. Der
+  Anbieter — keine Architekturentscheidung, deshalb in der Umsetzung — ist
+  seit dem **2026-10-09 AWS S3** (Nachtrag im ADR); die Einrichtung steht in
+  Doc 14 unter „Die Sicherung außer Haus".

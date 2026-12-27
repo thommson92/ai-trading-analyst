@@ -61,7 +61,17 @@ Datenbank und Rolle anlegen, falls noch nicht vorhanden:
 ```powershell
 psql -U postgres -c "CREATE ROLE ata WITH LOGIN PASSWORD '<passwort>';"
 psql -U postgres -c "CREATE DATABASE ai_trading_analyst OWNER ata;"
+psql -U postgres -c "ALTER ROLE ata CREATEDB;"
 ```
+
+> **Der Datenbankname ist ein Beispiel, kein Festwert.** Maßgeblich ist, was
+> in `ATA_DATABASE_URL` steht — die Anwendung und seit dem 2026-10-10 auch
+> die Sicherungsskripte lesen ihn von dort. Wer hier einen anderen Namen
+> wählt, trägt ihn in die `.env` ein und muss nirgends sonst etwas ändern.
+> Auf diesem Server heißt die Datenbank **nicht** `ai_trading_analyst`; ein
+> Vorgabewert in `sicherung.ps1` hat deshalb einmal eine Sicherung gekostet.
+>
+> `CREATEDB` braucht nur die Zählprobe, für ihre Wegwerfdatenbank.
 
 Die `.env` gehört ins **Projektwurzelverzeichnis**, nicht nach `backend`. Sie
 wird von dort gelesen, unabhängig davon, aus welchem Verzeichnis ein Kommando
@@ -659,6 +669,22 @@ Handelszeiten und endet an den meisten Starts nach wenigen Millisekunden.
 Protokoll voller Fehlschläge, in dem der echte nicht mehr auffiele. Die
 Aufgabenplanung meldet damit nur, was wirklich schiefging.
 
+> **Die 2 hat einen zweiten Absender: `argparse`.** Ein fehlerhafter
+> Argumentstring — ein Schalter ohne seinen Wert, ein Tippfehler im Namen —
+> endet ebenfalls mit 2, und zwar **bevor eine einzige Zeile dieses Programms
+> läuft**. In der Spalte „Letztes Ausführungsergebnis" ist das von einem
+> echten Konfigurationsfehler nicht zu unterscheiden, und die Begründung geht
+> nach `stderr`, das unter der Aufgabenplanung ins Leere läuft.
+>
+> Am 2026-09-22 stand `--log-file` ohne Pfad in den Argumenten. Ergebnis:
+> rund 17 Startversuche zwischen 11:30 und 15:30, keine Zeile in
+> `dispatcher_runs`, keine Meldung — ein verlorener Handelstag, lautlos.
+>
+> **Nach jeder Änderung an den Argumenten den vollständigen String einmal von
+> Hand ausführen** und `$LASTEXITCODE` ansehen. Eine 2 heißt dann: Er ist nie
+> bei diesem Programm angekommen. Von Hand steht die Begründung auf der
+> Konsole.
+
 **Abnahmekriterium:** Ein vollständiger Handelstag ohne manuellen Eingriff.
 
 ---
@@ -826,8 +852,13 @@ einem Fehler endet, bevor überhaupt etwas versucht wurde — dann fehlt
 ### In die Aufgabenplanung übernehmen
 
 ```
--m ai_trading_analyst.cli dispatch --provider ibkr --earnings-provider finnhub --fundamentals-provider edgar --ratings-provider finnhub --options-provider ibkr --technical-agent-provider anthropic --research-provider none --notification-channel telegram --telegram-chat-id <CHAT_ID>
+-m ai_trading_analyst.cli dispatch --provider ibkr --earnings-provider finnhub --fundamentals-provider edgar --ratings-provider finnhub --options-provider ibkr --technical-agent-provider anthropic --research-provider none --notification-channel telegram --telegram-chat-id <CHAT_ID> --dashboard-export cloudflare --log-file var/logs/tageslauf.log
 ```
+
+> **`--log-file` braucht seinen Pfad.** Der Schalter allein ist kein
+> Schalter — er erwartet ein Argument, und ohne dieses bricht `argparse` mit
+> Rückgabewert 2 ab, **bevor dieses Programm läuft**. Siehe den Kasten unter
+> „Rückgabewerte": Genau das hat am 2026-09-22 einen Handelstag gekostet.
 
 `--research-provider none` ist Absicht, kein vergessener Schalter: Die
 Recherche ist der einzige teure Modellaufruf und bleibt im Dauerbetrieb
@@ -1944,12 +1975,18 @@ automatischen Tageslauf, nur manuell gestartete.
 umgeschrieben, sobald er dort steht — bis dahin gibt es genau einen
 geplanten Vorgang, den Tageslauf.
 
-**Die Protokolldatei ist gebaut, aber noch nicht eingeschaltet**:
-`logging.file` steht ausgeliefert auf `null`, und damit gehen die
-Protokolle des Tageslaufs weiterhin nur nach `stdout` — unter der
-Aufgabenplanung also ins Leere. Wer wissen will, wo die Zeit eines Laufs
-bleibt, trägt dort einen Pfad ein (Abschnitt „Wo die Zeit eines Laufs
-bleibt"). Diese Zeile wird umgeschrieben, sobald er gesetzt ist.
+**Die Protokolldatei läuft seit dem 2026-09-22.** `logging.file` steht in
+der ausgelieferten Konfiguration weiterhin auf `null`; geschaltet ist sie
+über `--log-file var/logs/tageslauf.log` in den Argumenten der
+Aufgabenplanung — dasselbe Muster wie bei den Anbietern und beim Export, und
+aus demselben Grund: Ein Eintrag in der versionierten Datei hinterließe auf
+dem Server einen dauerhaften lokalen Diff, den jedes `git pull` vorfindet.
+
+Der Pfad wird gegen die **Projektwurzel** aufgelöst, nicht gegen das
+Arbeitsverzeichnis. Die Datei liegt also unter
+`C:\Users\Administrator\Documents\TradingViewAnalyzer\var\logs\`, auch wenn
+„Starten in" auf `backend` zeigt. `var/logs` legt der Lauf selbst an,
+die Rotation begrenzt den Platz auf 5 × 20 MiB.
 
 **Der Export nach draußen läuft seit dem 2026-09-18 im Tageslauf**
 (Stufen K und L, [ADR 0060](adr/0060-dashboard-ausserhalb-des-servers.md)
@@ -1985,34 +2022,115 @@ Aufgabenplanung, in einen eigenen Ordner auf demselben Laufwerk.**
 > **Bewusste Einschränkung** (Beschluss vom 2026-09-01): Die Ablage liegt
 > *nicht* außerhalb des primären Datenvolumes, wie Doc 10 §15 es als
 > Zielbild nennt. Sie schützt gegen Softwarefehler, Fehlbedienung und eine
-> kaputte Migration — **nicht** gegen den Ausfall der Platte selbst. Neu zu
-> bewerten nach stabilem Betrieb, zusammen mit der Expositionsfrage aus
-> [ADR 0049](adr/0049-dashboard-mvp-nur-lan.md).
+> kaputte Migration — **nicht** gegen den Ausfall der Platte selbst.
+>
+> **Die Neubewertung liegt vor.** Die Bedingung „nach stabilem Betrieb" ist
+> erfüllt; [ADR 0070](adr/0070-sicherung-ausser-haus.md) beantwortet die
+> Frage (Objektspeicher, Schreibrecht ohne Löschrecht, Verschlüsselung gegen
+> einen öffentlichen Schlüssel, neunzig Tage). Der Anbieter ist seit dem
+> 2026-10-09 entschieden: **AWS S3**. Die Umsetzung steht unten unter
+> „Die Sicherung außer Haus"; **bis der dortige Task läuft, gilt dieser
+> Absatz unverändert weiter.**
 
-### Das Passwort zuerst
+### Die Ablage zuerst festlegen
 
-`%APPDATA%\postgresql\pgpass.conf` anlegen, eine Zeile:
+`C:\ata-backups`. Ein Laufwerk `D:` gibt es auf diesem Server **nicht** —
+die früheren Beispiele in diesem Dokument nannten `D:\backups\ata`, und das
+war nie ausführbar. Aufgefallen ist es am **2026-10-09**, beim ersten
+Handlauf überhaupt: Das Skript endete korrekt mit Rückgabewert 2 und „Ein
+Laufwerk mit dem Namen D ist nicht vorhanden."
 
+> **Das ist derselbe Befund wie AUDIT-003-002, nur eine Ebene tiefer.** Dort
+> war das Verfahren beschrieben und der Task nie eingetragen; hier war der
+> Pfad beschrieben und nie angelegt. Eine Anleitung, die niemand einmal
+> ausgeführt hat, ist eine Vermutung.
+
+Vor einer Änderung des Pfades erst nachsehen, was es gibt:
+
+```powershell
+Get-PSDrive -PSProvider FileSystem |
+  Select-Object Name, @{n='Frei_GB';e={[int]($_.Free/1GB)}}
 ```
-localhost:5432:*:ata:<passwort>
+
+**Warum `C:` vertretbar ist, obwohl dort auch PostgreSQL liegt:** Die lokale
+Sicherung deckt den Fall „gestern ging etwas kaputt" — da zählt
+Geschwindigkeit. Gegen den Verlust der Platte wirkt sie ohnehin nicht, und
+das sagt der Kasten unten auch. Diesen Fall deckt seit
+[ADR 0070](adr/0070-sicherung-ausser-haus.md) die Auslagerung. Ein zweites
+Laufwerk wäre für den schnellen Wiederanlauf besser und bleibt die bessere
+Wahl, sobald eines da ist.
+
+Platzbedarf: vierzehn Tage × einige hundert Megabyte, also **rund 5 GB**.
+Läuft `C:` voll, nimmt das den Tageslauf mit.
+
+**Der Pfad steht an drei Stellen und muss überall gleich sein:** im
+Sicherungs-Task (`-Ziel`), in der Zählprobe (`-Quelle`) und beim Wächter
+(`--backup-dir`). Weicht die dritte ab, meldet der Wächter jede Nacht eine
+fehlende Sicherung, die es gibt.
+
+### Zugang und Passwort: aus `ATA_DATABASE_URL`
+
+**Nichts anzulegen.** Die Skripte lesen Rechner, Port, Rolle, Datenbankname
+und Passwort aus derselben Quelle wie die Anwendung — erst die
+Umgebungsvariable `ATA_DATABASE_URL`, sonst die `.env` im
+Projektwurzelverzeichnis (`scripts\datenbank-zugang.ps1`). Das Passwort geht
+über `PGPASSWORD` in der Prozessumgebung weiter, nie über eine
+Kommandozeile und nie in die Task-Argumente — die sind im Aufgabenplaner für
+jeden lesbar, der den Rechner sieht.
+
+> **Warum nicht ein Vorgabewert im Skript.** Bis zum 2026-10-10 stand dort
+> `ai_trading_analyst` als Standard. Diese Datenbank gibt es auf dem Server
+> nicht, und der erste Handlauf endete mit *„Datenbank »ai_trading_analyst«
+> existiert nicht"*. Ein fest verdrahteter Name ist eine Behauptung über eine
+> Umgebung, die das Skript nicht kennt; der Zugang der Anwendung ist dagegen
+> per Definition richtig — läuft der Tageslauf, stimmt er.
+>
+> Es gibt deshalb **keinen Ersatzwert**: Fehlt `ATA_DATABASE_URL`, bricht das
+> Skript mit Rückgabewert 2 ab. Ein geratener Datenbankname ist schlimmer als
+> keiner, weil er wie eine Sicherung aussieht.
+
+Eine `pgpass.conf` ist nicht mehr nötig. Liegt eine, greift sie weiterhin,
+wenn die URL kein Passwort trägt oder `-Datenbank`/`-Benutzer` ausdrücklich
+überschrieben werden.
+
+**Kein Aufruf fragt interaktiv.** Alle tragen `--no-password`: In der
+Aufgabenplanung gibt es keine Konsole, und eine Eingabeaufforderung hieße
+dort, dass der Vorgang bis zum Zeitlimit **hängt** statt mit einer Meldung
+zu scheitern.
+
+### Ein Recht für die Zählprobe
+
+Die Zählprobe legt eine Wegwerfdatenbank an. Dafür braucht die Rolle das
+Recht `CREATEDB` — ohne es endet sie mit *„keine Berechtigung, um Datenbank
+zu erzeugen"*. Einmalig, als `postgres`:
+
+```powershell
+& $psql --username=postgres --dbname=postgres --command="ALTER ROLE ata CREATEDB;"
 ```
 
-**Nie in die Task-Argumente.** Die sind im Aufgabenplaner für jeden lesbar,
-der den Rechner sieht.
+Die Alternative ist `-VerwaltungsBenutzer postgres` an der Zählprobe, dann
+wird aber jedes Mal das Superuser-Passwort gebraucht. `CREATEDB` an die
+Anwendungsrolle zu geben ist das kleinere Übel: Es erlaubt das Anlegen neuer
+Datenbanken, nicht den Zugriff auf fremde.
 
-### Die beiden Skripte
+### Die Skripte
 
 Sie liegen **im Repository** unter `scripts\` und wandern damit mit `git
-pull` mit. Anders als die `.env` enthalten sie kein Geheimnis — das Passwort
-steht in der `pgpass.conf`, nicht im Skript. Ein Sicherungsskript, das nur
-auf einem Rechner existiert und nirgends versioniert ist, wäre selbst ein
-Ausfallrisiko.
+pull` mit. Anders als die `.env` enthalten sie kein Geheimnis — es steht in
+der `.env` bzw. in der Umgebung, nicht im Skript. Ein Sicherungsskript, das
+nur auf einem Rechner existiert und nirgends versioniert ist, wäre selbst
+ein Ausfallrisiko.
 
 | Skript | Zweck |
 |---|---|
 | `scripts\sicherung.ps1` | täglicher Dump, Lesbarkeitsprüfung, Aufräumen alter Stände |
 | `scripts\sicherung-probe.ps1` | Zählprobe: Wiederherstellung in eine Wegwerfdatenbank |
-| `scripts\postgres-werkzeuge.ps1` | findet `pg_dump`, `pg_restore` und `psql`; von beiden anderen eingebunden |
+| `scripts\sicherung-extern-probe.ps1` | Zählprobe der **externen** Kopie; läuft nicht auf dem Server |
+| `scripts\postgres-werkzeuge.ps1` | findet `pg_dump`, `pg_restore` und `psql`; von den anderen eingebunden |
+| `scripts\s3-ziel.ps1` | zerlegt eine S3-URI in Eimer und Objektschlüssel |
+| `scripts\datenbank-zugang.ps1` | liest den Zugang aus `ATA_DATABASE_URL` — dieselbe Quelle wie die Anwendung |
+| `scripts\pruefe-postgres-werkzeuge.ps1` | prüft die Werkzeugsuche und die Syntax **aller** Skripte hier |
+| `scripts\pruefe-sicherung.ps1` | prüft die Leitplanken der Auslagerung |
 
 > **Die PostgreSQL-Werkzeuge liegen auf diesem Server nicht im Suchpfad.**
 > Der Installer trägt sein `bin`-Verzeichnis nicht zwangsläufig ein; ein
@@ -2024,18 +2142,19 @@ Ausfallrisiko.
 > statt mitten in der Nacht an einem Tippfehler-artigen Fehler zu scheitern.
 >
 > Liegen die Werkzeuge woanders:
-> `powershell.exe -NoProfile -File scripts\sicherung.ps1 -Ziel D:\backups\ata -PgBin "D:\pgsql\bin"`
+> `powershell.exe -NoProfile -File scripts\sicherung.ps1 -Ziel C:\ata-backups -PgBin "D:\pgsql\bin"`
 
 Erster Lauf von Hand, um zu sehen, dass er trägt:
 
 ```powershell
 cd C:\Users\Administrator\Documents\TradingViewAnalyzer
-powershell.exe -NoProfile -File scripts\sicherung.ps1 -Ziel D:\backups\ata
+powershell.exe -NoProfile -File scripts\sicherung.ps1 -Ziel C:\ata-backups
 echo $LASTEXITCODE
 ```
 
-Erwartet: `0`, eine Zeile „Sicherung erfolgreich" mit Größenangabe, und eine
-`.dump`-Datei im Zielordner. **Rückgabewert 2 heißt: keine brauchbare
+Erwartet: `0`, eine erste Zeile, die Datenbank, Rechner, Rolle **und die
+Quelle des Zugangs** nennt, dann „Sicherung erfolgreich" mit Größenangabe und
+eine `.dump`-Datei im Zielordner. **Rückgabewert 2 heißt: keine brauchbare
 Sicherung** — der Grund steht darüber und zusätzlich in
 `sicherung.log` neben den Dumps.
 
@@ -2046,19 +2165,36 @@ Zwei Eigenschaften des Skripts, die den Unterschied machen:
   Datei.
 - Es **räumt erst nach einer erfolgreichen Sicherung auf.** Umgekehrt
   löschte ein fehlgeschlagener Lauf die letzten funktionierenden Stände.
+- Eine **abgebrochene Datei bleibt liegen** — absichtlich, als Zeuge. Die
+  Zählprobe und der Wächter übergehen beide alles unter 1 KiB; ohne diese
+  Schranke probte die Zählprobe die Ruine eines gescheiterten Dumps und
+  meldete „0,0 MB", wie am 2026-10-10 geschehen.
 
 ### In die Aufgabenplanung
 
 | Feld | Wert |
 |---|---|
 | Name | `AI Trading Analyst — Sicherung` |
-| Trigger | Täglich, Beginn **22:00** (nach dem Dispatch-Fenster 17:30–21:30) |
+| Trigger | Täglich, Beginn **23:45** (siehe unten) |
 | Programm | `powershell.exe` |
-| Argumente | `-NoProfile -File C:\Users\Administrator\Documents\TradingViewAnalyzer\scripts\sicherung.ps1 -Ziel D:\backups\ata` |
+| Argumente | `-NoProfile -File C:\Users\Administrator\Documents\TradingViewAnalyzer\scripts\sicherung.ps1 -Ziel C:\ata-backups` |
 
 Anders als der Tageslauf braucht diese Aufgabe **keine** angemeldete Sitzung
 — sie spricht nur PostgreSQL an, nicht die TWS. „Unabhängig von der
 Benutzeranmeldung ausführen" ist hier richtig.
+
+> **Warum 23:45 und nicht 22:00.** Das Dispatch-Fenster endet um 21:30, aber
+> der Lauf selbst dauert seit dem Export-Umbau **103 Minuten** (siehe
+> Betriebszustand). Ein um 21:30 gestarteter Versuch arbeitet damit bis
+> gegen 23:15. Eine Sicherung um 22:00 träfe ihn mitten in der Arbeit.
+>
+> Gesichert wird **nach** dem Lauf, nicht davor. Der entscheidende Grund ist
+> die Unveränderlichkeit: Läufe schreiben anfügend, Migrationen laufen von
+> Hand — der Tageslauf **kann** den Vortagesstand nicht beschädigen, eine
+> Vorher-Sicherung schützte also vor nichts. Umgekehrt entsteht der einzige
+> unersetzliche Neubestand des Tages **im** Lauf: die rund 400
+> Optionsnotierungen, die es nie wieder gibt
+> ([ADR 0058](adr/0058-optionsvorschlaege-im-rueckblick.md)).
 
 Die Spalte **„Letztes Ausführungsergebnis"** im Aufgabenplaner ist das
 einzige Signal, das ohne Zutun sichtbar wird. Sie zeigt genau den
@@ -2070,7 +2206,7 @@ als 0.
 Einmal bei der Einrichtung, danach bei jedem Pflegetermin:
 
 ```powershell
-powershell.exe -NoProfile -File scripts\sicherung-probe.ps1 -Quelle D:\backups\ata
+powershell.exe -NoProfile -File scripts\sicherung-probe.ps1 -Quelle C:\ata-backups
 ```
 
 Das Skript stellt den jüngsten Dump in die Wegwerfdatenbank
@@ -2087,6 +2223,437 @@ Eine Null erklärt nichts.
 
 **Abnahmekriterium:** ein automatisch entstandener Dump und eine
 durchgespielte Zählprobe.
+
+### Die Sicherung außer Haus
+
+Umsetzung von [ADR 0070](adr/0070-sicherung-ausser-haus.md). Die lokale
+Sicherung oben bleibt unverändert — die Auslagerung ist ein **zusätzliches
+Glied derselben Kette**, kein zweiter Task:
+
+**Dump → Lesbarkeitsprüfung → Verschlüsseln → Hochladen → Aufräumen.**
+
+Hochgeladen wird nur, was `pg_restore --list` schon als lesbar bestätigt hat.
+Eine abgebrochene Datei außer Haus zu tragen wäre schlimmer als keine: Sie
+sähe dort wie eine Sicherung aus.
+
+#### 1. Der Schlüssel, bevor irgendetwas hochgeht
+
+[`age`](https://github.com/FiloSottile/age/releases) herunterladen
+(`age-windows-amd64.zip`), entpacken, Verzeichnis notieren. Dann **einmal**
+ein Schlüsselpaar erzeugen — am besten auf dem Arbeitsrechner, nicht auf dem
+Server:
+
+```powershell
+age-keygen -o ata-age.key
+```
+
+Die Datei enthält beides:
+
+```
+# public key: age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
+AGE-SECRET-KEY-1GFPYYSJZGFPYYSJZGFPYYSJZGFPYYSJZGFPYYSJZGFPYYSJZGFPQ4EGAEA
+```
+
+| Teil | Wohin |
+|---|---|
+| `age1…` (öffentlich) | in die Task-Argumente auf dem Server |
+| `AGE-SECRET-KEY-1…` (privat) | **nur** in den Passwortmanager und auf die Notfallkarte aus Stufe L |
+
+> **Geht der private Schlüssel verloren, sind alle externen Sicherungen
+> wertlos.** Es gibt keine Hintertür — das ist der Zweck des Verfahrens. Er
+> gehört neben `ATA_DASHBOARD_EXPORT_PASSPHRASE`.
+>
+> Umgekehrt ist es kein Fehler, dass auf dem Server **nur** der öffentliche
+> Teil liegt: Wer ihn dort findet, kann verschlüsseln und nichts lesen. Das
+> Skript weist einen privaten Schlüssel an dieser Stelle deshalb ab.
+
+#### 2. Der Eimer bei AWS
+
+Drei Einstellungen, die nur zusammen wirken — eine allein genügt nicht.
+Object Lock muss **bei der Anlage** eingeschaltet werden:
+
+```bash
+aws s3api create-bucket --bucket ata-sicherung \
+    --region eu-central-1 \
+    --create-bucket-configuration LocationConstraint=eu-central-1 \
+    --object-lock-enabled-for-bucket
+
+aws s3api put-object-lock-configuration --bucket ata-sicherung \
+    --object-lock-configuration \
+    'ObjectLockEnabled=Enabled,Rule={DefaultRetention={Mode=GOVERNANCE,Days=90}}'
+
+aws s3api put-public-access-block --bucket ata-sicherung \
+    --public-access-block-configuration \
+    'BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true'
+```
+
+Die Aufbewahrungsfrist steht damit **am Eimer** und nicht im Skript. Das ist
+der Punkt: Eine Frist im Skript kann der ändern, der das Skript ändern kann.
+
+Gelöscht wird durch eine Lebenszyklusregel, nicht durch den Server — der hat
+dieses Recht ja gerade nicht.
+
+**Hier liegt eine Falle, und sie kostet die doppelte Aufbewahrung.** Object
+Lock verlangt Versionierung, der Eimer ist also versioniert. In einem
+versionierten Eimer löscht `Expiration.Days` **nichts**: Es setzt eine
+Löschmarkierung und macht die Fassung damit nur „nicht mehr aktuell". Die
+Bytes räumt erst `NoncurrentVersionExpiration` weg — und deren Uhr beginnt
+genau dann. Zweimal 100 Tage heißen also 200 Tage Speicher und 200 Tage
+Rechnung.
+
+Deshalb zwei Regeln. Die erste setzt bei 100 Tagen die Markierung und räumt
+die Fassung einen Tag später weg; die zweite beseitigt die Markierung, die
+sonst für immer stehen bliebe. Beides muss getrennt stehen:
+`ExpiredObjectDeleteMarker` und `Expiration.Days` dürfen sich keine Regel
+teilen.
+
+```bash
+aws s3api put-bucket-lifecycle-configuration --bucket ata-sicherung \
+    --lifecycle-configuration '{"Rules":[
+      {"ID":"neunzig-tage","Status":"Enabled","Filter":{"Prefix":""},
+       "Expiration":{"Days":100},
+       "NoncurrentVersionExpiration":{"NoncurrentDays":1}},
+      {"ID":"marken-aufraeumen","Status":"Enabled","Filter":{"Prefix":""},
+       "Expiration":{"ExpiredObjectDeleteMarker":true}}]}'
+```
+
+**Die 100 statt 90** sind der Abstand zur Aufbewahrungsfrist: Die
+Löschmarkierung selbst wäre von Object Lock nie aufgehalten worden, das
+Wegräumen der Fassung dagegen schon. Zehn Tage Luft sind billiger als eine
+Regel, die Fehler erzeugt, die niemand liest.
+
+> **GOVERNANCE und nicht COMPLIANCE.** `COMPLIANCE` kann niemand aufheben,
+> auch nicht das Root-Konto. Gegen die Bedrohung, um die es hier geht, wirkt
+> `GOVERNANCE` genauso: Der Angreifer hat die Zugangsdaten des Servers, und
+> die tragen `s3:BypassGovernanceRetention` nicht. Was `COMPLIANCE`
+> zusätzlich abdeckt, ist die Übernahme des AWS-Kontos selbst; was es kostet,
+> ist die Unumkehrbarkeit jeder Fehlkonfiguration — ein versehentlich
+> hochgeladenes Objekt ist neunzig Tage unlöschbar und wird neunzig Tage
+> bezahlt. Die Begründung steht im Nachtrag zu ADR 0070.
+
+#### 3. Der Zugang, der nur schreiben darf
+
+Ein eigener IAM-Benutzer, **nicht** der eigene Administrationszugang. Die
+Richtlinie nennt genau ein erlaubtes Recht und verbietet die gefährlichen
+ausdrücklich — ein `Deny` wiegt bei AWS jedes `Allow` auf, auch ein später
+versehentlich hinzugefügtes:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Sid": "NurAnlegen",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::ata-sicherung/*" },
+    { "Sid": "NichtsAnderes",
+      "Effect": "Deny",
+      "Action": [
+        "s3:GetObject", "s3:DeleteObject", "s3:DeleteObjectVersion",
+        "s3:PutObjectRetention", "s3:PutObjectLegalHold",
+        "s3:BypassGovernanceRetention", "s3:PutBucketPolicy",
+        "s3:PutLifecycleConfiguration", "s3:PutObjectLockConfiguration"
+      ],
+      "Resource": [
+        "arn:aws:s3:::ata-sicherung", "arn:aws:s3:::ata-sicherung/*" ] }
+  ]
+}
+```
+
+`s3:PutObjectRetention` steht mit im `Deny`, weil es sonst die Frist aus
+Punkt 2 wieder aushebeln könnte — der Server darf die Aufbewahrung seiner
+eigenen Sicherung nicht verkürzen.
+
+> Das Skript lädt mit `aws s3api put-object` hoch und nicht mit `aws s3 cp`.
+> Der Grund ist **nicht**, dass `s3 cp` Leserechte bräuchte — das tut es
+> entgegen einer naheliegenden Annahme nicht. Der Grund ist Eindeutigkeit:
+> genau eine Anfrage, kein Transfermanager, bei einem Fehlschlag genau eine
+> Ursache.
+>
+> Der Preis sind **5 GiB als Obergrenze** eines einzelnen PutObject. Der Dump
+> liegt heute bei einigen hundert Megabyte. Wird es eng, ist
+> `s3api create-multipart-upload` der Weg — damit die Fehlermeldung
+> `EntityTooLarge` um zwei Uhr nachts einordenbar ist.
+
+Die Zugangsdaten gehören in die Umgebung des Dienstkontos, **nicht** in die
+Task-Argumente — dasselbe Argument wie beim Datenbankpasswort:
+
+```powershell
+[Environment]::SetEnvironmentVariable('AWS_ACCESS_KEY_ID', 'AKIA…', 'Machine')
+[Environment]::SetEnvironmentVariable('AWS_SECRET_ACCESS_KEY', '…', 'Machine')
+[Environment]::SetEnvironmentVariable('AWS_DEFAULT_REGION', 'eu-central-1', 'Machine')
+```
+
+Dazu die [AWS CLI v2](https://awscli.amazonaws.com/AWSCLIV2.msi) auf dem
+Server.
+
+#### 4. Der Task bekommt zwei Argumente mehr
+
+| Feld | Wert |
+|---|---|
+| Name | `AI Trading Analyst — Sicherung` (derselbe Task) |
+| Argumente | `-NoProfile -File C:\Users\Administrator\Documents\TradingViewAnalyzer\scripts\sicherung.ps1 -Ziel C:\ata-backups -ExternesZiel s3://ata-sicherung/ -AgeEmpfaenger age1…` |
+
+Liegen `age.exe` oder `aws.exe` nicht im Suchpfad des Dienstkontos — und der
+ist **nicht** der der angemeldeten Sitzung —, kommen `-AgePfad` und
+`-AwsPfad` mit vollem Pfad dazu. Genau wie `-PgBin` oben, und aus demselben
+Grund.
+
+Erster Lauf von Hand:
+
+```powershell
+cd C:\Users\Administrator\Documents\TradingViewAnalyzer
+powershell.exe -NoProfile -File scripts\sicherung.ps1 `
+    -Ziel C:\ata-backups `
+    -ExternesZiel s3://ata-sicherung/ `
+    -AgeEmpfaenger age1…
+echo $LASTEXITCODE
+```
+
+Erwartet: `0` und vier zusätzliche Zeilen im Protokoll — Verschlüsselung,
+Hochladen mit Größe, „Auslagerung erfolgreich", dann das Aufräumen.
+
+**Rückgabewert 2 nach dem Dump heißt: lokal gesichert, aber nur hier.** Das
+Aufräumen unterbleibt dann, und die verschlüsselte Datei bleibt liegen — sie
+lässt sich von Hand hochladen, ohne den Dump erneut zu verschlüsseln. Der
+Zustand „gesichert, aber nur hier" ist genau der, den ADR 0070 beendet, und
+er soll deshalb sichtbar sein.
+
+#### 5. Die Zählprobe der externen Kopie
+
+Die tägliche Probe oben prüft die **lokale** Kopie. Ob die hochgeladene
+Datei wieder herunterkommt und sich entschlüsseln lässt, prüft sie nicht —
+und darauf kommt es an, wenn der Server verloren ist.
+
+**Nicht auf dem Server**, sondern auf dem Arbeitsrechner: Das Skript braucht
+den privaten Schlüssel und einen Zugang mit Leserecht. Beides hat auf dem
+Server nichts zu suchen, und der Zugang von Punkt 3 kann diese Prüfung gar
+nicht ausführen.
+
+```powershell
+pwsh -NoProfile -File scripts\sicherung-extern-probe.ps1 `
+    -Quelle s3://ata-sicherung/ `
+    -SchluesselDatei C:\Users\thomas\ata-age.key
+```
+
+Es holt das neueste Objekt, entschlüsselt es, lässt `pg_restore --list`
+darüber laufen und räumt danach auf — **auch nach einem Abbruch**, denn was
+dort liegt, ist ein entschlüsselter Produktivbestand.
+
+**Einmal bei der Einrichtung, danach bei jedem Pflegetermin.** Ohne sie
+entsteht genau die Art Vertrauen, die dieses Projekt schon einmal enttäuscht
+hat: Das Verfahren war beschrieben und nie eingerichtet (AUDIT-003-002).
+
+**Abnahmekriterium:** ein automatisch entstandener Dump, ein Objekt im Eimer
+und eine durchgespielte externe Zählprobe.
+
+### Wiederherstellung
+
+Die Zählprobe beweist, dass ein Dump **lesbar** ist. Sie sagt nicht, wie man
+ihn zurückspielt — und das ist der Handgriff, der im Ernstfall zählt.
+Doc 10 §15 nennt „dokumentierter Wiederherstellungsprozess" als eine der fünf
+Mindestanforderungen.
+
+**Der Grundsatz ist derselbe wie im Sicherungsskript: erst das Neue
+aufbauen, dann das Alte wegräumen.** Die beschädigte Datenbank wird
+umbenannt und nicht gelöscht. Geht die Wiederherstellung schief, ist sie noch
+da; ein `DROP DATABASE` als erster Schritt nähme die letzte Rückfallebene.
+
+```powershell
+cd C:\Users\Administrator\Documents\TradingViewAnalyzer
+. .\scripts\postgres-werkzeuge.ps1
+$psql      = Finde-PostgresWerkzeug -Name 'psql'
+$pgRestore = Finde-PostgresWerkzeug -Name 'pg_restore'
+$dump      = (Get-ChildItem C:\ata-backups\*.dump | Sort-Object LastWriteTime -Descending)[0].FullName
+$dump      # ansehen: ist das der Stand, den man will?
+```
+
+**1. Den Tageslauf anhalten.** Sonst schreibt der nächste 15-Minuten-Start in
+die halb hergestellte Datenbank.
+
+```powershell
+Disable-ScheduledTask -TaskName 'AI Trading Analyst - Dispatch'
+```
+
+**2. Verbindungen kappen und die alte Datenbank beiseitelegen.**
+
+```powershell
+& $psql --username=postgres --dbname=postgres --command @"
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+WHERE datname = 'ai_trading_analyst' AND pid <> pg_backend_pid();
+"@
+& $psql --username=postgres --dbname=postgres --command @"
+-- Der Name steht in ATA_DATABASE_URL; hier und unten entsprechend ersetzen.
+ALTER DATABASE ai_trading_analyst RENAME TO ai_trading_analyst_alt;
+"@
+```
+
+**3. Leere Zieldatenbank anlegen und zurückspielen.**
+
+```powershell
+& $psql --username=postgres --dbname=postgres --command "CREATE DATABASE ai_trading_analyst OWNER ata;"
+& $pgRestore --username=ata --dbname=ai_trading_analyst --no-owner --exit-on-error $dump
+echo $LASTEXITCODE
+```
+
+`--exit-on-error` ist wichtig: Ohne diesen Schalter arbeitet `pg_restore`
+über Fehler hinweg und endet mit 0 — man hätte dann eine unvollständige
+Datenbank und keinen Hinweis darauf.
+
+**4. Den Schemastand prüfen.** Der Dump trägt den Stand, den er zur
+Sicherungszeit hatte; der Code kann inzwischen weiter sein.
+
+```powershell
+cd backend
+.venv\Scripts\python.exe -m alembic current
+.venv\Scripts\python.exe -m alembic heads
+```
+
+Weichen sie ab, `alembic upgrade head` — das ist der reguläre Weg und in
+Stufe B beschrieben.
+
+**5. Gegenprobe, dann aufräumen.** Erst wenn die Zahlen stehen, darf die
+umbenannte Datenbank weg:
+
+```powershell
+& $psql --username=ata --dbname=ai_trading_analyst --command @"
+SELECT 'intraday_bars' AS tabelle, count(*) FROM intraday_bars
+UNION ALL SELECT 'analysis_runs',  count(*) FROM analysis_runs
+UNION ALL SELECT 'option_quotes',  count(*) FROM option_quotes
+UNION ALL SELECT 'stock_reports',  count(*) FROM stock_reports;
+"@
+```
+
+**6. Den Tageslauf wieder einschalten.**
+
+```powershell
+Enable-ScheduledTask -TaskName 'AI Trading Analyst - Dispatch'
+```
+
+> **Was ein Dump nicht enthält:** die `.env` mit den `ATA_*`-Geheimnissen
+> (sie liegt nicht in der Datenbank und gehört in den Passwortmanager — für
+> `ATA_DASHBOARD_EXPORT_PASSPHRASE` ist das zwingend, siehe Stufe L), die
+> `pgpass.conf`, und alles unter `var/`. Quellcode, Konfiguration,
+> Watchlisten und Skripte kommen aus Git.
+
+**Abnahmekriterium:** Die Wiederherstellung ist einmal in die
+Wegwerfdatenbank der Zählprobe durchgespielt worden — nicht in den
+Produktivbestand.
+
+## Der Wächter
+
+Der Tageslauf meldet seinen eigenen Ausfall — solange er bis zu seiner
+Meldelogik kommt. Am 2026-09-22 kam er es nicht: `--log-file` stand ohne
+Pfad in den Argumenten, `argparse` beendete jeden der rund 17 Startversuche
+mit Rückgabewert 2, und weil nie eine Zeile in `dispatcher_runs` entstand,
+gab es auch nichts, was sich hätte melden können. Der Tag fiel lautlos aus.
+
+`cli watchdog` prüft von außen ([ADR 0071](adr/0071-waechter-ausserhalb-des-laufs.md))
+drei voneinander unabhängige Fragen:
+
+1. Gab es heute einen erledigten Lauf?
+2. Wie alt ist die jüngste Sicherung?
+3. **Liegt eine verschlüsselte Sicherung unversandt in der Ablage?**
+
+Er braucht weder TWS noch Watchlist noch Modellzugang — er muss gerade dann
+arbeiten, wenn davon etwas ausgefallen ist.
+
+> **Zur dritten Frage.** Eine frische lokale Sicherung sagt nichts darüber,
+> ob sie außer Haus ankam: Scheitert der Upload, liegt der Dump trotzdem
+> brauchbar da, und die zweite Frage wäre zufrieden. `sicherung.ps1` lässt
+> die `.age`-Datei nach einem gescheiterten Upload **absichtlich** liegen und
+> löscht sie nach einem gelungenen sofort — ihr Vorhandensein ist damit die
+> Aussage. Ohne diese Frage wäre die Auslagerung der nächste stille Ausfall
+> dieses Betriebs, und zwar genau der, den AUDIT-003-002 schon einmal
+> hervorgebracht hat.
+>
+> Sie braucht kein neues Argument: Dasselbe `--backup-dir` wie Frage 2.
+
+### In die Aufgabenplanung
+
+| Feld | Wert |
+|---|---|
+| Name | `AI Trading Analyst — Waechter` |
+| Trigger | Täglich, Beginn **23:15** |
+| Programm | `C:\Users\Administrator\Documents\TradingViewAnalyzer\backend\.venv\Scripts\python.exe` |
+| Starten in | `C:\Users\Administrator\Documents\TradingViewAnalyzer\backend` |
+
+Argumente:
+
+```
+-m ai_trading_analyst.cli watchdog --notification-channel telegram --telegram-chat-id <CHAT_ID> --backup-dir C:\ata-backups --log-file var/logs/waechter.log
+```
+
+Wie die Sicherung braucht er **keine** angemeldete Sitzung. Zeitlimit
+15 Minuten; er ist in Sekunden fertig.
+
+**23:15 und nicht später:** Er fragt nach dem *heutigen* Handelstag in
+Börsenzeit. Nach Mitternacht wäre „heute" bereits der Folgetag, und er
+prüfte einen Lauf, der noch gar nicht fällig ist. Vor der Sicherung um 23:45
+zu laufen ist Absicht: Er meldet dann den Stand der **gestrigen** Sicherung,
+und ein Ausfall fällt einen Tag früher auf als bei umgekehrter Reihenfolge.
+
+### Was die Rückgabewerte sagen
+
+| Wert | Bedeutung |
+|---|---|
+| 0 | nichts zu melden |
+| 1 | Befund gemeldet — in Telegram steht, welcher |
+| 2 | **Befund vorhanden, die Meldung ging nicht hinaus** — oder Konfigurationsfehler |
+
+Der Wert 1 ist hier kein Fehler des Wächters, sondern seine Arbeit. Der
+Wert 2 ist der schlechteste Fall: Es gibt einen Befund, und niemand erfährt
+davon.
+
+### Was er unterscheidet
+
+„Es lief nichts" ist keine Diagnose. Er nennt deshalb, **welche** Stufe
+gerissen ist:
+
+| Was er vorfindet | Was das heißt |
+|---|---|
+| kein einziger Versuch | Die Aufgabenplanung hat nicht gestartet — oder der Start scheiterte vor dem Programm. Dann steht in „Letztes Ausführungsergebnis" eine **2**, und der Argumentstring ist der erste Verdacht. |
+| Versuche, aber keiner erledigt | Das Programm lief und kam nicht durch. Der letzte Fehlertext steht in der Meldung. |
+| ein Lauf steht seit über drei Stunden auf `running` | **Er hängt und hält die Sperre.** Alle weiteren Starts enden bei `IN_PROGRESS`. Diesen Fall meldet seit ADR 0074 der Lauf selbst, gegen 15:00 — der Wächter schweigt dann (siehe unten). Kommt er hier doch, hat **niemand** geredet: die Meldung ging nicht hinaus, oder nach Fristablauf gab es keinen Start mehr. |
+| die Datenbank ist nicht erreichbar | Der Tageslauf kann dann weder arbeiten noch sich melden. |
+
+Ein Lauf, der seit **weniger** als drei Stunden arbeitet, ist kein Befund:
+Ein regulärer Lauf dauert rund 103 Minuten.
+
+### Drei Dinge, die er nicht tut
+
+**Wo er sich mit der Meldung des Laufs überschneidet.** Beim hängenden Lauf
+reden inzwischen beide — der Dispatcher gegen 15:00 („… haengt", oben in
+diesem Dokument), der Wächter um 23:15. Doppelt kommt es trotzdem nicht: Der
+Dispatcher vermerkt seine Meldung, und der Wächter sagt zu allem nichts, was
+schon gemeldet ist. Hörst du den Wächter zu einem Hänger, ist die erste
+Meldung also **nicht** angekommen.
+
+Umgekehrt gilt das nicht: Der Vermerk hängt am **Handelstag**, nicht an der
+Ursache. Eine Meldung „ausgefallen" zu einem früheren Fehlversuch desselben
+Tages hält den Wächter abends ebenfalls still. Die Gegenprobe ist die Spalte
+„Letztes Ausführungsergebnis" im Aufgabenplaner.
+
+- **Er greift nicht ein.** Kein Nachstarten, kein Freigeben der Sperre. Ein
+  Wächter, der eingreift, ist ein zweiter Dispatcher mit eigenen Fehlern.
+- **Er wiederholt nicht, was der Tageslauf schon gemeldet hat.** Ging für
+  heute bereits eine Ausfallmeldung hinaus, schweigt er zum Lauf. Ein
+  Wächter, den man wegen Lärm ignoriert, ist keiner. Die Sicherung prüft er
+  trotzdem — von der weiß der Tageslauf nichts.
+- **Er kennt den Börsenkalender nicht.** Der kommt von der TWS, und die kann
+  ausgefallen sein. Er rechnet mit der Wochentagsnäherung — an einem
+  Börsenfeiertag meldet er deshalb einen Ausfall, den es nicht gab. Die
+  Meldung sagt das dazu. Die umgekehrte Verwechslung wäre schlimmer.
+
+> **Eine Datei unter 1 KiB gilt ihm nicht als Sicherung.** `sicherung.ps1`
+> räumt bewusst erst nach einer erfolgreichen Sicherung auf und lässt eine
+> abgebrochene Datei liegen. Nach dem Alter allein gefragt, sähe genau diese
+> Ruine wie eine frische Sicherung aus. Das ist eine Schranke, kein Beweis —
+> ob ein Dump lesbar ist, sagt nur die Zählprobe.
+
+**Abnahmekriterium:** Ein Lauf mit `--notification-channel dry_run` zeigt
+„nichts zu melden" an einem Tag mit erledigtem Lauf; ein Lauf mit
+`--backup-dir` auf ein leeres Verzeichnis meldet die fehlende Sicherung.
 
 ## Pflege
 
@@ -2136,8 +2703,17 @@ Gewissen. Deshalb ein fester Turnus: **quartalsweise, nächster Termin
    *`sharp` und `nanoid` standen hier ebenfalls; beide sind am 2026-09-01
    ohne Bruch gehoben worden (`npm audit fix`).*
 
-Dazu die **Restore-Probe** aus dem Sicherungsabschnitt. Änderungen laufen
-wie immer über Branch und Pull Request, nie lokal auf dem Server (Stufe G).
+Dazu zwei Punkte aus dem Sicherungsabschnitt:
+
+5. **Die Restore-Probe** der lokalen Kopie (`sicherung-probe.ps1`).
+6. **Die Zählprobe der externen Kopie** (`sicherung-extern-probe.ps1`) — sie
+   braucht den privaten age-Schlüssel und läuft deshalb nur hier, nicht
+   täglich auf dem Server. Ohne sie ist die Auslagerung eine Vermutung.
+   Dabei gleich den **Ablauf des IAM-Zugangs** ansehen: ein stillschweigend
+   abgelaufener Token sähe in der Aufgabenplanung wie ein Netzfehler aus.
+
+Änderungen laufen wie immer über Branch und Pull Request, nie lokal auf dem
+Server (Stufe G).
 
 ## Wenn ein Tageslauf ausbleibt
 

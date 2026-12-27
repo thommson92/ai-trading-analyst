@@ -137,6 +137,40 @@ jobs:
       - name: Watchlist einlesen
         run: python -m ai_trading_analyst.cli watchlist
 
+      # Dieselbe Art Fehler wie uvloop und colorama, nur in PowerShell: Am
+      # 2026-09-22 gab `Finde-PostgresWerkzeug` auf dem Server den Buchstaben
+      # 'C' statt eines Pfades zurueck, weil das Suchergebnis bei genau einer
+      # installierten Fassung keine Liste ist. Der Sicherungs-Task waere beim
+      # ersten Lauf daran gescheitert. macOS und Linux haben kein PowerShell
+      # -- das hier ist die einzige Stelle, an der so etwas auffallen kann.
+      #
+      # Ein Schritt und kein eigener Job: ADR 0031 nennt die fuenf Required
+      # Checks namentlich, ein sechster Jobname braeche die Sperre.
+      # **Zwei Schritte und nicht zwei Zeilen.** Die pwsh-Hülle von GitHub gibt
+      # nur den Rueckgabewert des *letzten* Befehls weiter, und ein nativer
+      # Aufruf bricht unter 'Stop' nicht von selbst ab. Zwei Zeilen in einem
+      # Schritt hiessen: Ein Fehlschlag der ersten Pruefung verschwindet,
+      # sobald die zweite durchlaeuft -- und die erste huetet genau die
+      # Regression, die am 2026-09-22 einen Handelstag gekostet hat.
+      - name: PowerShell-Werkzeugsuche pruefen (pwsh 7)
+        run: pwsh -NoProfile -File ../scripts/pruefe-postgres-werkzeuge.ps1
+
+      - name: PowerShell-Sicherung pruefen (pwsh 7)
+        run: pwsh -NoProfile -File ../scripts/pruefe-sicherung.ps1
+
+      # **Und dasselbe unter Windows PowerShell 5.1.** Die Aufgabenplanung
+      # ruft ``powershell.exe`` auf, nicht ``pwsh`` -- 5.1 ist also die
+      # Umgebung, auf die es ankommt, und sie verhaelt sich an genau den
+      # Stellen anders, die hier geprueft werden: Eine stderr-Zeile eines
+      # nativen Befehls wird dort bei ``2>&1`` zum abbrechenden Fehler.
+      # Am 2026-10-09 ist die Sicherungspruefung auf dem Server daran
+      # gescheitert, waehrend sie in der CI gruen war.
+      - name: PowerShell-Werkzeugsuche pruefen (Windows PowerShell 5.1)
+        run: powershell.exe -NoProfile -File ../scripts/pruefe-postgres-werkzeuge.ps1
+
+      - name: PowerShell-Sicherung pruefen (Windows PowerShell 5.1)
+        run: powershell.exe -NoProfile -File ../scripts/pruefe-sicherung.ps1
+
   frontend:
     name: Frontend (lint, typecheck, build)
     runs-on: ubuntu-latest

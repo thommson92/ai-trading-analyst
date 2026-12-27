@@ -49,6 +49,53 @@ class TradingSession:
 
 
 @dataclass(frozen=True, slots=True)
+class DailyRunSummary:
+    """Was an einem Handelstag versucht wurde -- ohne den Kerzenzeitpunkt.
+
+    Der Waechter fragt von aussen und kennt ``candle_close`` nicht: Der haengt
+    am Boersenkalender, und der kommt von der TWS. Er fragt deshalb nach dem
+    **Handelstag** und bekommt zusammengefasst, was an ihm geschah.
+
+    Die Unterscheidung zwischen ``attempts == 0`` und ``attempts > 0`` ist der
+    Kern: Kein Versuch heisst, die Aufgabenplanung hat nicht gestartet oder
+    ist vor dem Programm gescheitert; Versuche ohne Erfolg heissen, das
+    Programm lief und kam nicht durch. Bei der Fehlersuche fuehren die beiden
+    an voellig verschiedene Orte.
+    """
+
+    attempts: int
+    succeeded: bool
+    running: bool = False
+    """Eine Zeile steht auf ``running``. Entweder arbeitet der Lauf noch --
+    er darf bis gegen 23:15 dauern -- oder er haengt und haelt den Advisory
+    Lock. Wie lange schon, sagt ``running_since``."""
+    alerted: bool = False
+    """Der Dispatcher hat fuer diesen Tag bereits gemeldet. Dann weiss der
+    Nutzer Bescheid, und eine zweite Meldung waere nur Laerm."""
+    running_since: datetime | None = None
+    """Wann der Versuch begann, der auf ``running`` steht.
+
+    **Nicht der erste Versuch des Tages.** Scheitert der Start um 19:00 und
+    arbeitet der um 21:30 noch, waere die Spanne seit dem ersten Versuch
+    zweimal falsch: Sie waere zu lang, und sie gehoerte zu einer anderen
+    Zeile. Ein regulaerer Lauf dauert rund 103 Minuten -- der Unterschied
+    reicht aus, um aus "arbeitet noch" ein "haengt" zu machen."""
+    last_error: str | None = None
+
+    @property
+    def started(self) -> bool:
+        """Hat ueberhaupt je ein Start dieses Tages das Programm erreicht?
+
+        ``attempts`` zaehlt die Versuche, die ``begin`` vermerkt hat. Eine
+        Zeile allein genuegt nicht: ``mark_alert_sent`` legt eine mit
+        ``attempts = 0`` an, wenn die Frist ablief, **ohne** dass je ein
+        Versuch stattfand -- der Server war aus, oder der Start scheiterte vor
+        dem Programm.
+        """
+        return self.attempts > 0
+
+
+@dataclass(frozen=True, slots=True)
 class SchedulerParameters:
     """Die Stellschrauben des Dispatchers, alle aus der Konfiguration."""
 

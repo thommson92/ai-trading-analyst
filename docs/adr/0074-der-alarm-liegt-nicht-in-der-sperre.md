@@ -5,8 +5,9 @@
 - Ergänzt: [ADR 0019](0019-trading-day-dispatcher.md),
   [ADR 0024](0024-benachrichtigungskanal-telegram.md) und
   [ADR 0073](0073-kein-schritt-verschluckt-einen-lauf.md)
-- Verwandt: ADR 0071 (Wächter außerhalb des Laufs) — liegt noch auf dem Zweig
-  `feature/betrieb-sicherung` und ist deshalb hier nicht verlinkt
+- Verwandt: [ADR 0071](0071-waechter-ausserhalb-des-laufs.md) (Wächter außerhalb
+  des Laufs) — löst dessen Fall 3 teilweise ab; der Nachtrag dort zieht die
+  Grenze
 
 ## Kontext
 
@@ -97,9 +98,15 @@ Meldung bekommt, sieht nach, ob er noch lebt, und beendet ihn von Hand. Eine
 Frist um den Lauf als Ganzes wäre ein eigener Beschluss — und ein deutlich
 größerer Eingriff, weil der Abbruch an jeder Systemgrenze sauber sein müsste.
 
-Der Wächter aus ADR 0071 (noch nicht auf `dev`, er liegt auf dem Zweig
-`feature/betrieb-sicherung` — deshalb hier ohne Verweis) bleibt davon
-unberührt und wird nicht überflüssig: Er sieht, dass gar nichts lief — kein
-Prozess, kein Datensatz, keine Sperre, weil die Aufgabe selbst nicht startete.
-Diese Entscheidung sieht, dass etwas lief und nicht zurückkam. Zwei
-verschiedene Ausfälle, zwei verschiedene Wächter.
+Der Wächter aus [ADR 0071](0071-waechter-ausserhalb-des-laufs.md) wird davon
+nicht überflüssig: Er sieht, dass gar nichts lief — kein Prozess, kein
+Datensatz, keine Sperre, weil die Aufgabe selbst nicht startete. Diese
+Entscheidung sieht, dass etwas lief und nicht zurückkam. Zwei verschiedene
+Ausfälle, zwei verschiedene Wächter.
+
+Beim **hängenden** Lauf überschneiden sich die beiden, und dort gilt der
+Vorrang dieser Entscheidung: Der Dispatcher meldet bei Fristablauf und setzt
+`alert_sent_at`, und Punkt 6 des ADR 0071 lässt den Wächter am Abend dazu
+schweigen. Ihm bleiben die beiden Fälle, in denen hier **niemand** geredet
+hat — die Zustellung scheiterte, oder nach Fristablauf fand kein Start mehr
+statt. Der Nachtrag in ADR 0071 führt das aus.

@@ -1495,7 +1495,8 @@ Persistiert werden:
 
 Geheimnisse liegen ausschließlich in Umgebungsvariablen mit Präfix `ATA_`
 ([ADR 0005](adr/0005-konfiguration-und-secrets.md)) und werden nicht
-mitgesichert. Ein Sicherungsverfahren ist noch nicht beschlossen — siehe §15.
+mitgesichert. Das Sicherungsverfahren steht in §15 und in Doc 14,
+Abschnitt „Sicherung".
 
 ### Neustartverhalten
 
@@ -1525,7 +1526,8 @@ existiert nicht.
 > Wiederherstellung (`scripts/sicherung.ps1`, `scripts/sicherung-probe.ps1`). **Eine der fünf
 > Mindestanforderungen bleibt bewusst offen:** Die Ablage liegt auf demselben
 > Laufwerk, schützt also gegen Fehlbedienung und kaputte Migration, nicht
-> gegen den Ausfall der Platte. Neu zu bewerten nach stabilem Betrieb. Das
+> gegen den Ausfall der Platte. Die Neubewertung liegt seit dem 2026-09-22
+> als [ADR 0070](adr/0070-sicherung-ausser-haus.md) vor (vorgeschlagen). Das
 > Zielbild unten bleibt unverändert stehen — es ist der Maßstab, an dem diese
 > Einschränkung eine Einschränkung ist.
 
