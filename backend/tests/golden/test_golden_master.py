@@ -41,6 +41,7 @@ import os
 
 import pytest
 
+from ai_trading_analyst.infrastructure.bar_files import read_bar_file
 from tests.golden.generate_bars import FAELLE as ERZEUGTE_FAELLE
 from tests.golden.generate_bars import erzeuge_reihe
 from tests.golden.pipeline import (
@@ -48,7 +49,6 @@ from tests.golden.pipeline import (
     GoldenCase,
     available_cases,
     compute_snapshot,
-    read_bars,
     read_expected,
     write_expected,
 )
@@ -71,7 +71,7 @@ def test_es_gibt_ueberhaupt_eingefrorene_faelle() -> None:
 @pytest.mark.parametrize("fall", FAELLE, ids=lambda fall: fall.name)
 class TestGoldenMaster:
     def test_die_kette_liefert_das_aufgezeichnete_ergebnis(self, fall: GoldenCase) -> None:
-        bars = read_bars(fall.bars_path)
+        bars = read_bar_file(fall.bars_path)
         aktuell = compute_snapshot(bars)
 
         if AUFZEICHNEN:
@@ -93,7 +93,7 @@ class TestGoldenMaster:
         keinen einzigen Entscheidungspunkt -- die Aufzeichnung saehe stabil
         aus, weil sie nichts enthielte.
         """
-        snapshot = compute_snapshot(read_bars(fall.bars_path))
+        snapshot = compute_snapshot(read_bar_file(fall.bars_path))
         auswertbar = snapshot["candles"] - 250
         assert auswertbar > 0, f"{fall.name} hat nur {snapshot['candles']} Kerzen"
 
@@ -105,7 +105,7 @@ class TestGoldenMaster:
         Master sonst erst bei irgendeinem spaeteren Lauf und sehen dann wie
         eine Verfahrensaenderung aus.
         """
-        bars = read_bars(fall.bars_path)
+        bars = read_bar_file(fall.bars_path)
 
         assert compute_snapshot(bars) == compute_snapshot(bars)
 
@@ -125,7 +125,7 @@ class TestErzeugteDaten:
     def test_der_erzeuger_liefert_genau_die_abgelegten_bars(self) -> None:
         assert ERZEUGTE_FAELLE, "der Erzeuger kennt keinen einzigen Fall"
         for name, argumente in ERZEUGTE_FAELLE.items():
-            abgelegt = read_bars(DATA_DIR / f"{name}.bars.csv")
+            abgelegt = read_bar_file(DATA_DIR / f"{name}.bars.csv")
             assert tuple(erzeuge_reihe(*argumente)) == abgelegt, (
                 f"{name}.bars.csv weicht vom Erzeuger ab -- entweder von Hand "
                 "geaendert oder generate_bars.py hat sich veraendert."
@@ -147,7 +147,7 @@ class TestBewachungsumfang:
         Er ist genauso zu bewachen. Wuerde eine Aenderung anfangen, unter
         der Mindeststichprobe doch Werte auszugeben, faellt es hier auf.
         """
-        snapshot = compute_snapshot(read_bars(fall.bars_path))
+        snapshot = compute_snapshot(read_bar_file(fall.bars_path))
         zu_duenn = [
             horizont
             for ergebnis in snapshot["backtest"]
@@ -160,7 +160,7 @@ class TestBewachungsumfang:
 
     def test_es_gibt_kandidaten_und_nicht_kandidaten(self, fall: GoldenCase) -> None:
         """Ein Fall ohne einen einzigen Kandidaten bewachte die Kandidatenregel nicht."""
-        zaehlung = compute_snapshot(read_bars(fall.bars_path))["screening"]["status_counts"]
+        zaehlung = compute_snapshot(read_bar_file(fall.bars_path))["screening"]["status_counts"]
 
         assert zaehlung.get("CANDIDATE", 0) > 0
         assert zaehlung.get("NOT_CANDIDATE", 0) > 0
@@ -184,7 +184,7 @@ def test_mindestens_eine_kombination_hat_echte_kennzahlen() -> None:
     mit_kennzahlen = [
         horizont
         for fall in FAELLE
-        for ergebnis in compute_snapshot(read_bars(fall.bars_path))["backtest"]
+        for ergebnis in compute_snapshot(read_bar_file(fall.bars_path))["backtest"]
         for horizont in ergebnis["horizons"]
         if horizont["hit_rate"] is not None
     ]
@@ -211,7 +211,7 @@ def test_alle_drei_konfidenzstufen_sind_aufgezeichnet() -> None:
     gesehen = {
         horizont["confidence"]
         for fall in FAELLE
-        for ergebnis in compute_snapshot(read_bars(fall.bars_path))["backtest"]
+        for ergebnis in compute_snapshot(read_bar_file(fall.bars_path))["backtest"]
         for horizont in ergebnis["horizons"]
     }
 
@@ -229,7 +229,7 @@ def test_verworfene_qualifikationen_sind_aufgezeichnet() -> None:
     verworfen = [
         eintrag
         for fall in FAELLE
-        for eintrag in compute_snapshot(read_bars(fall.bars_path))["screening"]["gated"]
+        for eintrag in compute_snapshot(read_bar_file(fall.bars_path))["screening"]["gated"]
     ]
 
     assert verworfen, "kein einziger Fall scheitert an einer Torbedingung"
@@ -248,7 +248,7 @@ def test_die_episoden_decken_die_stichprobe_der_kennzahlen() -> None:
     Horizont der gezaehlten Stichprobe dieses Horizonts entsprechen -- ueber
     jeden eingefrorenen Fall."""
     for fall in FAELLE:
-        snapshot = compute_snapshot(read_bars(fall.bars_path))
+        snapshot = compute_snapshot(read_bar_file(fall.bars_path))
         for ergebnis in snapshot["backtest"]:
             kuerzester = min(ergebnis["horizons"], key=lambda h: h["horizon"])
             vollstaendige = [

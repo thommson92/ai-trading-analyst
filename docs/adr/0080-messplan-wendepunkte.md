@@ -16,8 +16,19 @@ Put-Verkäufe** finden, nicht die kräftigsten Anstiege. Gehandelt werden ein bi
 zwei Trades je Woche, angesehen werden höchstens drei Aktien je Tag.
 
 Aus den Urteilen und den Kursen seit April 2026 sind fünf Merkmale entstanden,
-die **Wende-Punkte**. In diesem Zeitraum blieben Kandidaten mit drei bis fünf
-Punkten in 83 % der Fälle über dem Strike, die übrigen in rund 76 %.
+die **Wende-Punkte**. Der Vorsprung in diesem Zeitraum hängt daran, wie man
+rechnet (461 gegen 1.192 Kandidaten, mit dem Verfall des ADR 0058 464 gegen
+1.208):
+
+| Laufzeit des Puts | 3–5 Punkte über dem Strike | 0–2 Punkte |
+|---|---:|---:|
+| fest 25 Handelstage, erste Näherung | 83 % | 76 % |
+| Monatsverfall wie in ADR 0058 | 77 % | 75 % |
+
+Die zweite Zeile ist die strengere: Alle Trades eines Monats enden am selben
+Freitag, in acht Monaten gibt es davon nur sieben. Bei festen Laufzeiten
+zwischen 10 und 40 Handelstagen lag der Vorsprung immer zwischen 3 und 8
+Prozentpunkten.
 
 Das ist ein Verdacht und kein Beleg. Die Schwellen sind an denselben acht
 Monaten abgelesen, an denen sie gut aussehen, und in diesen acht Monaten gab
@@ -74,12 +85,14 @@ entscheidet nichts.
 3. Der mittlere Ertrag auf das gebundene Kapital ist im **schlechtesten Jahr
    von A** nicht niedriger als im schlechtesten Jahr von B.
 
-Das Jahr ist das Jahr des Einstiegs.
+Das Jahr ist das Jahr des Einstiegs. Auch Bedingung 3 betrachtet nur Jahre von
+2022 bis 2025, in denen beide Gruppen mindestens 30 Trades haben.
 
-Zusätzlich werden zwei Größen ausgewiesen, die nicht entscheiden: der
+Zusätzlich werden drei Größen ausgewiesen, die nicht entscheiden: der
 Unterschied **innerhalb desselben Tages** (er nimmt den Einfluss guter und
-schlechter Markttage heraus) und eine Schwankungsbreite aus
-zusammenhängenden Blöcken von 25 Handelstagen. Einzelne Trades sind keine
+schlechter Markttage heraus), der Anteil über demselben Strike nach **fest 25
+Handelstagen** und eine Schwankungsbreite aus zusammenhängenden Blöcken von 25
+Handelstagen. Einzelne Trades sind keine
 unabhängigen Beobachtungen, weil sich ihre Laufzeiten überlappen.
 
 ### 5. Nebenfragen — sie liefern Vermutungen, keine Entscheidungen
@@ -134,6 +147,10 @@ der Messung nicht nachgezogen; geänderte Schwellen brauchen neue Daten.
   gerechneten Prämie ab, sondern nur von Strike und Kursverlauf. Der Ertrag
   steht als dritte Bedingung daneben, damit eine hohe Quote keine seltenen
   großen Verluste verdeckt.
+- **Der Monatsverfall entscheidet, obwohl die feste Laufzeit besser aussieht:**
+  Er ist der Kontrakt, den es sicher gab. Den Maßstab nach dem ersten Blick auf
+  das Ergebnis zu wechseln, wäre genau der Fehler, den dieser Plan verhindern
+  soll.
 - **Rechnen außerhalb des Servers:** Der Server läuft auf `main` und trägt den
   Tageslauf. Für eine Messung wird dort kein ungeprüfter Zweig ausgecheckt.
 

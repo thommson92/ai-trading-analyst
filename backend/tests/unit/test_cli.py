@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import csv
 import os
+import shutil
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
@@ -1873,12 +1874,73 @@ class TestExportBarsSchreiben:
     def test_das_format_liest_der_golden_master_wieder_ein(self, tmp_path: Path) -> None:
         """Sonst waere der Weg 'Server-Ausschnitt in den Golden Master' offen
         beschrieben, aber nirgends belegt."""
-        from tests.golden.pipeline import read_bars
+        from ai_trading_analyst.infrastructure.bar_files import read_bar_file
 
         datei = export_bars_to_csv(tmp_path, "AAPL", self._bars(), None)
 
         assert datei is not None
-        assert read_bars(datei) == tuple(self._bars())
+        assert read_bar_file(datei) == tuple(self._bars())
+
+
+class TestMeasurePutsKommando:
+    """Die Messung der Wende-Punkte auf exportierten Dateien (ADR 0080)."""
+
+    BARS = Path(__file__).resolve().parents[1] / "golden" / "data"
+
+    def test_smoke_ueber_die_eingefrorenen_reihen(
+        self, projekt: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Ohne Datenbank und ohne TWS, bis zur geschriebenen Datei."""
+        ordner = tmp_path / "bars"
+        ordner.mkdir()
+        for name, ziel in (("synthetic-trend", "aaa"), ("synthetic-trend", "spy")):
+            shutil.copy(self.BARS / f"{name}.bars.csv", ordner / f"{ziel}.bars.csv")
+        ausgabe = tmp_path / "trades.csv"
+
+        exit_code = main(
+            [
+                "--config", str(write_config(projekt, provider="fixture")),
+                "measure-puts", "--bars", str(ordner), "--output", str(ausgabe),
+            ]
+        )
+
+        bericht = capsys.readouterr().out
+        with ausgabe.open(encoding="utf-8", newline="") as datei:
+            zeilen = list(csv.DictReader(datei))
+        assert exit_code == 0
+        assert "1 Aktien" in bericht and "S&P 500 (SPY): vorhanden" in bericht
+        assert "MODELLIERT" in bericht
+        assert f"{len(zeilen)} simulierte Put-Verkaeufe" in bericht
+        assert {zeile["symbol"] for zeile in zeilen} == {"AAA"}
+        assert zeilen[-1]["punkte"] in {"0", "1", "2", "3", "4", "5"}
+        assert zeilen[-1]["markt_trend_40"] == zeilen[-1]["aktie_trend_40"] != ""
+
+    def test_ein_vertippter_ausschluss_bricht_ab(
+        self, projekt: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Sonst liefe die beschaedigte Reihe still in die Messung."""
+        exit_code = main(
+            [
+                "--config", str(write_config(projekt, provider="fixture")),
+                "measure-puts", "--bars", str(self.BARS), "--exclude", "AHP",
+            ]
+        )
+
+        assert exit_code == 2
+        assert "AHP" in capsys.readouterr().err
+
+    def test_ein_verzeichnis_ohne_kurse_bricht_ab(
+        self, projekt: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        exit_code = main(
+            [
+                "--config", str(write_config(projekt, provider="fixture")),
+                "measure-puts", "--bars", str(tmp_path),
+            ]
+        )
+
+        assert exit_code == 2
+        assert ".bars.csv" in capsys.readouterr().err
 
 
 class TestDeepenHistoryKommando:
