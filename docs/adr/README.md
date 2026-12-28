@@ -21,8 +21,8 @@ for z in $(git branch -r --format='%(refname:short)' | grep -v HEAD); do
 done | sed 's|.*/||' | grep -oE '^[0-9]{4}' | sort -u | tail -3
 ```
 
-Stand 2026-12-27: hoechste vergebene Nummer **0079**, reserviert bis **0077**,
-naechste freie **0080**. 0070 und 0071 kamen aus `feature/betrieb-sicherung`
+Stand 2026-12-28: hoechste vergebene Nummer **0080**, reserviert bis **0077**,
+naechste freie **0081**. 0070 und 0071 kamen aus `feature/betrieb-sicherung`
 nach -- genau der Fall, den dieser Abschnitt beschreibt; 0075 bis 0077 stehen
 unten in der Tabelle als Reservierung.
 
@@ -136,6 +136,7 @@ entsteht ein neues ADR, das das alte ausdruecklich abloest.
 | 0077 | Liquiditätsstufe `POOR` in Meldung und Attraktivität (AUDIT-003-005) | *reserviert* |
 | [0078](0078-ruhezeiten-um-die-handelszeitpunkte.md) | Ruhezeiten um die Handelszeitpunkte | Vorgeschlagen; ausgesetzt durch ADR 0079 |
 | [0079](0079-tws-ohne-zweite-anwendung.md) | Die TWS ohne zweite Anwendung — Lesemodus und keine Ruhezeiten | Vorgeschlagen |
+| [0080](0080-messplan-wendepunkte.md) | Messplan Wende-Punkte — erst festlegen, dann auf neuen Daten messen | Vorgeschlagen |
 
 ## Offene Entscheidungen
 
