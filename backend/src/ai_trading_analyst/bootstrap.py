@@ -205,6 +205,9 @@ def build_ibkr_bar_source(
         minimum_request_interval_seconds=ibkr.minimum_request_interval_seconds,
         on_option_tickers=on_option_tickers,
         ruhezeiten=build_ruhezeiten(config),
+        # Derselbe Puffer, den der Dispatcher nach der Zielkerze einhaelt. Die
+        # Kerze bis 12:45 ist beim fruehesten Start um 12:50 damit vollstaendig.
+        safety_buffer_seconds=float(config.scheduler.safety_buffer_seconds),
     )
 
 

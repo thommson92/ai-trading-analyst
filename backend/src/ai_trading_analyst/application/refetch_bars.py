@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from ai_trading_analyst.application.deepen_history import (
     FENSTERGROESSE_HANDELSTAGE,
@@ -141,12 +141,22 @@ def _require_coverage(alt: Sequence[IntradayBar], neu: Sequence[IntradayBar]) ->
     Eine leere oder abgeschnittene Antwort ist bei IBKR kein Fehler, sondern
     sieht aus wie eine Antwort (ADR 0028). Ohne diese Pruefung waeren fuenf
     Jahre Historie durch das ersetzt, was gerade ankam.
+
+    Verlangt wird **jeder Handelstag** des Bestands und nicht nur dessen
+    Anfang und Ende: Die Reihe setzt sich aus mehreren Fenstern zusammen, und
+    ein gekuerztes in der Mitte laesst die Raender unberuehrt.
     """
     if not neu:
         raise IncompleteRefetchError("IBKR hat keine Bars geliefert. Nichts ersetzt.")
-    if alt and (neu[0].start > alt[0].start or neu[-1].start < alt[-1].start):
+    fehlend = sorted(_handelstage(alt) - _handelstage(neu))
+    if fehlend:
         raise IncompleteRefetchError(
-            f"Die neue Reihe reicht von {neu[0].start.isoformat()} bis "
-            f"{neu[-1].start.isoformat()}, die gespeicherte von {alt[0].start.isoformat()} "
-            f"bis {alt[-1].start.isoformat()}. Nichts ersetzt."
+            f"In der neuen Reihe fehlen {len(fehlend)} Handelstage des Bestands, zwischen "
+            f"{fehlend[0].isoformat()} und {fehlend[-1].isoformat()}. Nichts ersetzt."
         )
+
+
+def _handelstage(bars: Sequence[IntradayBar]) -> set[date]:
+    """In UTC gezaehlt -- regulaere US-Handelszeiten liegen immer am selben
+    UTC-Datum (siehe ``missing_days``)."""
+    return {bar.start.astimezone(UTC).date() for bar in bars}

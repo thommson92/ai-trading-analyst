@@ -628,15 +628,6 @@ def command_backfill(args: argparse.Namespace) -> int:
             + ", ".join(item.symbol for item in bericht.empty[:10])
         )
         print("  An einem Feiertag erwartbar. Sonst kennt IBKR das Symbol nicht.")
-    if bericht.gaps:
-        print(
-            f"\nLuecke zum vorhandenen Bestand ({len(bericht.gaps)}): "
-            + ", ".join(item.symbol for item in bericht.gaps[:10])
-        )
-        print(
-            "  Die Antwort beginnt spaeter als der letzte gespeicherte Bar. Der Zeitraum "
-            "dazwischen wird nie von allein nachgeholt -- mit '--from JJJJ-MM-TT' holen."
-        )
     if bericht.truncated:
         # Kein Fehler: Eine Neuemission hat schlicht keine laengere Historie.
         # Bei einem lange notierten Titel ist es dagegen der Hinweis darauf,
@@ -924,10 +915,14 @@ def _print_verification(index: int, total: int, ergebnis: SymbolVerification) ->
         print(f"{prefix} FEHLER      {ergebnis.error}", flush=True)
     elif ergebnis.deviates:
         print(f"{prefix} ABWEICHUNG  {ergebnis.comparison.describe_deviations()}", flush=True)
-    elif ergebnis.unverifiable:
-        print(f"{prefix} UNGEPRUEFT  kein gemeinsamer Bar", flush=True)
     else:
-        print(f"{prefix} ok          {ergebnis.comparison.common} gemeinsame Bars", flush=True)
+        urteil = "UNGEPRUEFT" if ergebnis.unverifiable else "ok"
+        seit = f" seit {ergebnis.since:%Y-%m-%d}" if ergebnis.since is not None else ""
+        gekuerzt = ", Antwort gekuerzt" if ergebnis.truncated else ""
+        print(
+            f"{prefix} {urteil:<11} {ergebnis.comparison.common} gemeinsame Bars{seit}{gekuerzt}",
+            flush=True,
+        )
 
 
 def command_verify_bars(args: argparse.Namespace) -> int:
@@ -945,7 +940,10 @@ def command_verify_bars(args: argparse.Namespace) -> int:
     )
     if args.symbols is not None:
         contracts = _aus_der_watchlist(args.symbols, contracts or ())
-    if contracts is None:
+        if contracts is None:
+            return 2
+    if not contracts:
+        print("Die Watchlist ist leer -- es gibt nichts zu pruefen.", file=sys.stderr)
         return 2
     engine = _open_database()
     if engine is None:
@@ -961,7 +959,9 @@ def command_verify_bars(args: argparse.Namespace) -> int:
     bar_source = build_ibkr_bar_source(config)
     try:
         ergebnisse = VerifyBarsUseCase(
-            bar_source, lambda: SqlAlchemyUnitOfWork(session_factory)
+            bar_source,
+            lambda: SqlAlchemyUnitOfWork(session_factory),
+            default_days=duration_in_days(config.market_data.ibkr.history_duration),
         ).execute(contracts, on_progress=_print_verification)
     except KeyboardInterrupt:
         print("\nAbgebrochen -- es wurde nichts veraendert.", file=sys.stderr)
@@ -3969,14 +3969,16 @@ def _melde_gesperrte_reihen(notifier: Notifier, bericht: BackfillReport) -> None
     try:
         notifier.send(
             f"Kursreihe gesperrt: {symbole}",
-            "Die gespeicherten Kurse stimmen nicht mehr mit IBKR ueberein, vermutlich nach "
-            "einem Aktiensplit. Bis die Reihe neu geholt ist, wird nichts gespeichert und "
+            "Die gespeicherten Kurse passen nicht zur Antwort von IBKR, meist nach einem "
+            "Aktiensplit. Bis die Reihe neu geholt ist, wird nichts gespeichert und "
             "nichts gerechnet. Auf dem Server, ausserhalb des Tageslaufs:\n\n"
             ".venv\\Scripts\\python.exe -m ai_trading_analyst.cli refetch-bars "
             f'--provider ibkr --symbols "{symbole}"',
         )
     except NotifierError as error:
         _logger_cli.error("Hinweis auf gesperrte Kursreihen ging nicht raus: %s", error)
+    except Exception:  # Systemgrenze: Der Hinweis darf den Tageslauf nicht scheitern lassen
+        _logger_cli.exception("Hinweis auf gesperrte Kursreihen ging nicht raus")
 
 
 def command_dispatch(args: argparse.Namespace) -> int:

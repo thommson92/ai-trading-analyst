@@ -42,12 +42,19 @@ class TagesQuelle:
 
     ``scheitert_ab`` laesst den n-ten Abruf ausfallen, ``leer_ab`` ihn leer
     antworten -- so sieht bei IBKR auch eine Zeitueberschreitung aus.
+    ``fehlende_tage`` kommen in keiner Antwort vor.
     """
 
     def __init__(
-        self, tiefe: int, *, scheitert_ab: int | None = None, leer_ab: int | None = None
+        self,
+        tiefe: int,
+        *,
+        scheitert_ab: int | None = None,
+        leer_ab: int | None = None,
+        fehlende_tage: range = range(0),
     ) -> None:
         self._tiefe = tiefe
+        self._fehlende_tage = fehlende_tage
         self._scheitert_ab = scheitert_ab
         self._leer_ab = leer_ab
         self.calls: list[tuple[ContractSpec, datetime | None]] = []
@@ -61,7 +68,9 @@ class TagesQuelle:
         if self._leer_ab is not None and len(self.calls) >= self._leer_ab:
             return ()
         ende = end or JETZT
-        kandidaten = [bar(tage) for tage in range(self._tiefe, 0, -1)]
+        kandidaten = [
+            bar(tage) for tage in range(self._tiefe, 0, -1) if tage not in self._fehlende_tage
+        ]
         return [b for b in kandidaten if b.start <= ende][-days:]
 
     def close(self) -> None:
@@ -169,3 +178,13 @@ class TestNichtErsetzen:
         darf die Historie nicht verkuerzen."""
         fehler = self._unveraendert(TagesQuelle(1_000, leer_ab=2)).error
         assert "Nichts ersetzt" in (fehler or "")
+
+    def test_eine_reihe_die_frueher_endet_ebenso(self) -> None:
+        fehler = self._unveraendert(TagesQuelle(1_000, fehlende_tage=range(1, 4))).error
+        assert "Nichts ersetzt" in (fehler or "")
+
+    def test_ein_loch_in_der_mitte_ebenso(self) -> None:
+        """Anfang und Ende stimmen, dazwischen fehlen Wochen -- und kein
+        spaeterer Lauf holte sie nach."""
+        fehler = self._unveraendert(TagesQuelle(1_000, fehlende_tage=range(100, 144))).error
+        assert "fehlen 44 Handelstage" in (fehler or "")

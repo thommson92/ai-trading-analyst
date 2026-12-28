@@ -70,17 +70,19 @@ class Gedrosselt(Protocol):
     """
 
 
-UEBERLAPPUNG_TAGE = 1
+UEBERLAPPUNG_TAGE = 5
 """Wieviel ueber den letzten bekannten Bar hinaus zurueckgefragt wird.
 
-Ein Tag Ueberlappung kostet nichts -- doppelte Bars werden beim Speichern
-uebergangen -- und verhindert den Fall, in dem ein Lauf mitten in einem
-Handelstag abbricht und der naechste genau diesen Rest ueberspringt.
+Doppelte Bars werden beim Speichern uebergangen, die Ueberlappung kostet also
+nur Uebertragung und **keine** zusaetzliche Anfrage. Schon ein Tag verhindert
+den Fall, in dem ein Lauf mitten in einem Handelstag abbricht und der naechste
+genau diesen Rest ueberspringt.
 
-**Seit ADR 0075 haengt daran auch der Splitnachweis:** Nur weil jede Antwort
-bereits gespeicherte Bars enthaelt, laesst sich pruefen, ob beide Seiten noch
-auf demselben Preisniveau stehen. Auf null gesetzt, faende der Backfill keinen
-gemeinsamen Bar und legte nichts mehr ab.
+**Fuenf sind es wegen des Splitnachweises** (ADR 0075). Er braucht Bars von
+**vor** dem Split in der Antwort. Bereinigt IBKR erst einen Tag nach dem
+Stichtag, liegt dieser Tag schon auf dem neuen Niveau im Bestand -- und mit nur
+einem Tag Ueberlappung enthielte die naechste Antwort nichts Aelteres mehr. Der
+Bruch bliebe fuer immer unbemerkt.
 """
 
 STANDARDZEITRAUM_TAGE = 365
@@ -111,8 +113,6 @@ class SymbolBackfill:
     stored_bars: int = 0
     covered_days: int | None = None
     error: str | None = None
-    earliest_received: datetime | None = None
-    latest_stored_before: datetime | None = None
     blocked: bool = False
     """Die Reihe laesst sich nicht fortsetzen (ADR 0075); ``error`` sagt, warum.
 
@@ -123,24 +123,6 @@ class SymbolBackfill:
     @property
     def failed(self) -> bool:
         return self.error is not None
-
-    @property
-    def gap_to_stored(self) -> bool:
-        """Setzt die Antwort am vorhandenen Bestand an -- oder klafft dazwischen?
-
-        Der genaue Gegenpart zur naeherungsweisen ``truncated``: Hier gibt es
-        nichts zu schaetzen. Lag im Bestand bereits ein Bar und beginnt die
-        Antwort **spaeter** als dieser, fehlt der Zeitraum dazwischen
-        zweifelsfrei -- und er wird nie von allein nachgeholt, weil der naechste
-        Lauf wieder nur den juengsten Bar kennt.
-
-        Der gewoehnliche Lauf loest das nicht aus: Die Anfrage reicht ueber die
-        Ueberlappung hinaus zurueck, die Antwort beginnt also vor dem letzten
-        gespeicherten Bar.
-        """
-        if self.earliest_received is None or self.latest_stored_before is None:
-            return False
-        return self.earliest_received > self.latest_stored_before
 
     @property
     def truncated(self) -> bool:
@@ -188,10 +170,6 @@ class BackfillReport:
     @property
     def truncated(self) -> tuple[SymbolBackfill, ...]:
         return tuple(result for result in self.results if result.truncated)
-
-    @property
-    def gaps(self) -> tuple[SymbolBackfill, ...]:
-        return tuple(result for result in self.results if result.gap_to_stored)
 
     @property
     def empty(self) -> tuple[SymbolBackfill, ...]:
@@ -387,8 +365,6 @@ class BackfillHistoryUseCase:
             error=sperrgrund,
             blocked=sperrgrund is not None,
             covered_days=_covered_days(bars, self._now()),
-            earliest_received=min((bar.start for bar in bars), default=None),
-            latest_stored_before=bestand_vorher,
         )
 
     def _request_days(self, latest_stored: datetime | None) -> int | None:

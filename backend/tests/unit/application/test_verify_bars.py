@@ -52,7 +52,10 @@ class Anbieter:
 
 
 def pruefe(
-    bestand: Mapping[str, Sequence[IntradayBar]], anbieter: Anbieter, *symbole: str
+    bestand: Mapping[str, Sequence[IntradayBar]],
+    anbieter: Anbieter,
+    *symbole: str,
+    zeitraum: int = 1,
 ) -> tuple[tuple[SymbolVerification, ...], InMemoryIntradayBarRepository]:
     repo = InMemoryIntradayBarRepository()
     for symbol, bars in bestand.items():
@@ -67,7 +70,9 @@ def pruefe(
             FakeProcessingErrorRepository(),
         )
 
-    ergebnisse = VerifyBarsUseCase(anbieter, uow_factory).execute(
+    ergebnisse = VerifyBarsUseCase(
+        anbieter, uow_factory, default_days=zeitraum, now=lambda: BEGINN + timedelta(days=100)
+    ).execute(
         [ContractSpec(symbol=symbol) for symbol in symbole]
     )
     return ergebnisse, repo
@@ -110,6 +115,39 @@ def test_ohne_bestand_oder_antwort_gilt_nichts_als_bestanden() -> None:
     )
 
     assert [ergebnis.unverifiable for ergebnis in ergebnisse] == [True, True]
+
+
+def test_eine_gekuerzte_antwort_ist_kein_bestanden() -> None:
+    """IBKR kuerzt ohne Hinweis. Kommt nur das Ende der Reihe, stimmt es auch
+    bei einer beschaedigten ueberein."""
+    (ergebnis,), _ = pruefe(
+        {"APH": reihe(160.0, 158.0, 80.0, 81.0)},
+        Anbieter({"APH": reihe(80.0, 79.0, 80.0, 81.0)[2:]}),
+        "APH",
+        zeitraum=365,
+    )
+
+    assert ergebnis.truncated
+    assert ergebnis.unverifiable
+    assert ergebnis.since == BEGINN + timedelta(days=2)
+
+
+def test_eine_junge_notierung_gilt_nicht_als_gekuerzt() -> None:
+    """Die Antwort ist kuerzer als gefragt, aber der Bestand auch."""
+    (ergebnis,), _ = pruefe(
+        {"NEU": reihe(1.0, 2.0)}, Anbieter({"NEU": reihe(1.0, 2.0)}), "NEU", zeitraum=365
+    )
+
+    assert not ergebnis.unverifiable
+
+
+def test_eine_abweichung_wiegt_schwerer_als_die_kuerzung() -> None:
+    (ergebnis,), _ = pruefe(
+        {"APH": reihe(160.0, 158.0)}, Anbieter({"APH": reihe(80.0, 79.0)[1:]}), "APH", zeitraum=365
+    )
+
+    assert ergebnis.deviates
+    assert not ergebnis.unverifiable
 
 
 def test_ein_ausfall_beendet_die_pruefung_nicht() -> None:

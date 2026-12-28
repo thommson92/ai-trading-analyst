@@ -7,11 +7,14 @@ IBKR tut: Es bereinigt **zum Abrufzeitpunkt**.
 
 from __future__ import annotations
 
+import contextlib
+import threading
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -21,6 +24,7 @@ from sqlalchemy.engine import Engine
 
 from ai_trading_analyst import cli
 from ai_trading_analyst.application.backfill_history import BackfillHistoryUseCase, SymbolBackfill
+from ai_trading_analyst.application.bereitschaft import Bereitschaft
 from ai_trading_analyst.application.refetch_bars import RefetchBarsUseCase
 from ai_trading_analyst.application.verify_bars import VerifyBarsUseCase
 from ai_trading_analyst.cli import main
@@ -50,19 +54,26 @@ def handelstage(bis: date) -> Iterator[date]:
 
 
 class SplittendeTws:
-    """Liefert jede Reihe auf dem Niveau, das am Abrufzeitpunkt gilt."""
+    """Liefert jede Reihe auf dem Niveau, das am Abrufzeitpunkt gilt.
 
-    def __init__(self, jetzt: datetime, scheitert: bool = False) -> None:
+    ``bereinigt_ab`` ist der Tag, von dem an auch die Zeit **vor** dem Split
+    umgerechnet ankommt -- normalerweise der Stichtag selbst.
+    """
+
+    def __init__(self, jetzt: datetime, bereinigt_ab: date = SPLIT_AB) -> None:
         self.jetzt = jetzt
-        self.scheitert = scheitert
+        self.bereinigt_ab = bereinigt_ab
+        self.scheitert = False
+        self.nur_letzte_tage: int | None = None
 
     def _bars(self, bis: datetime, tage: int | None) -> Sequence[IntradayBar]:
         if self.scheitert:
             raise MarketDataProviderError("Verbindung zur TWS verloren")
         gewaehlt = list(handelstage(bis.astimezone(NEW_YORK).date()))
+        tage = self.nur_letzte_tage or tage
         if tage is not None:
             gewaehlt = gewaehlt[-tage:]
-        neu_bereinigt = self.jetzt.astimezone(NEW_YORK).date() >= SPLIT_AB
+        neu_bereinigt = self.jetzt.astimezone(NEW_YORK).date() >= self.bereinigt_ab
         bars = []
         for tag in gewaehlt:
             for index in range(26):
@@ -99,11 +110,13 @@ class SplittendeTws:
         pass
 
 
-def tageslauf(uow_factory: UowFactory, tag: date) -> SymbolBackfill:
+def tageslauf(
+    uow_factory: UowFactory, tag: date, bereinigt_ab: date = SPLIT_AB
+) -> SymbolBackfill:
     """Der Backfill, wie er an diesem Tag um 13:01 New Yorker Zeit lief."""
     jetzt = new_york(tag, 13, 1)
     bericht = BackfillHistoryUseCase(
-        SplittendeTws(jetzt), uow_factory, now=lambda: jetzt
+        SplittendeTws(jetzt, bereinigt_ab), uow_factory, now=lambda: jetzt
     ).execute((APH,))
     return bericht.results[0]
 
@@ -116,10 +129,10 @@ def bestand(uow_factory: UowFactory) -> Sequence[IntradayBar]:
 def beschaedige_wie_vor_adr_0075(uow_factory: UowFactory) -> None:
     """Der alte Backfill: anhaengen, was fehlt, ohne zu vergleichen.
 
-    Bis zum 11. September, damit der Bruch ausserhalb der taeglichen
+    Bis zum 18. September, damit der Bruch ausserhalb der taeglichen
     Ueberlappung liegt -- so wie im Bestand auf dem Server.
     """
-    for tag in (date(2026, 9, 2), date(2026, 9, 3), date(2026, 9, 11)):
+    for tag in (date(2026, 9, 2), date(2026, 9, 3), date(2026, 9, 18)):
         with uow_factory() as uow:
             uow.intraday_bars.add_all(
                 "APH", SplittendeTws(new_york(tag, 13, 1)).fetch_intraday_bars(APH)
@@ -154,6 +167,18 @@ class TestLebenszyklus:
 
         assert not tageslauf(uow_factory, date(2026, 9, 7)).failed
 
+    def test_eine_einen_tag_verspaetete_bereinigung_faellt_am_folgetag_auf(
+        self, uow_factory: UowFactory
+    ) -> None:
+        """Am Stichtag liefert IBKR die Vergangenheit noch auf altem Niveau: Der
+        Vergleich besteht, der erste neue Tag landet im Bestand. Danach muss die
+        Ueberlappung noch vor ihn zurueckreichen."""
+        bereinigt_ab = date(2026, 9, 4)
+        tageslauf(uow_factory, date(2026, 9, 2), bereinigt_ab)
+        assert not tageslauf(uow_factory, date(2026, 9, 3), bereinigt_ab).blocked
+
+        assert tageslauf(uow_factory, date(2026, 9, 4), bereinigt_ab).blocked
+
     def test_die_alte_reihe_traegt_den_bruch_vom_2_september(
         self, uow_factory: UowFactory
     ) -> None:
@@ -169,10 +194,12 @@ class TestLebenszyklus:
     ) -> None:
         beschaedige_wie_vor_adr_0075(uow_factory)
 
-        assert not tageslauf(uow_factory, date(2026, 9, 14)).failed
+        assert not tageslauf(uow_factory, date(2026, 9, 21)).failed
 
-        jetzt = new_york(date(2026, 9, 14), 18)
-        pruefung = VerifyBarsUseCase(SplittendeTws(jetzt), uow_factory)
+        jetzt = new_york(date(2026, 9, 21), 18)
+        pruefung = VerifyBarsUseCase(
+            SplittendeTws(jetzt), uow_factory, default_days=365, now=lambda: jetzt
+        )
         (vorher,) = pruefung.execute((APH,))
         assert vorher.comparison is not None
         assert vorher.comparison.deviations[-1].start == new_york(date(2026, 9, 2), 12, 45)
@@ -220,11 +247,69 @@ AUSGELIEFERT = Path(__file__).parents[3] / "config" / "default.yaml"
 
 
 class MitschreibenderKanal:
-    def __init__(self) -> None:
+    def __init__(self, scheitert: bool = False) -> None:
+        self._scheitert = scheitert
         self.gesendet: list[tuple[str, str]] = []
 
     def send(self, subject: str, body: str) -> None:
         self.gesendet.append((subject, body))
+        if self._scheitert:
+            # Kein NotifierError: Auch was der Adapter nicht uebersetzt hat,
+            # darf den Lauf nicht mitreissen.
+            raise ValueError("Adresse nicht lesbar")
+
+
+ZIELKERZE = new_york(date(2026, 9, 21), 12, 45)
+
+
+class SeriellerLauf:
+    """Der Dispatcher ohne die Frage, ob heute ein Lauf faellig ist."""
+
+    def __init__(self, **bausteine: Any) -> None:
+        self._backfill = bausteine["backfill"]
+        self._analyse = bausteine["analyse"]
+
+    def execute(self) -> None:
+        self._backfill(None, None)
+        self._analyse(ZIELKERZE, None)
+
+
+class VerzahnterLauf(SeriellerLauf):
+    """Der ausgelieferte Weg (ADR 0069), im unguenstigsten Takt.
+
+    Nach der Freigabe von APH haelt der Backfill an, bis die Analyse schon bei
+    der naechsten Aktie ist. Stuende der Sperrgrund erst **nach** der Freigabe
+    bereit, laese die Analyse ihn hier sicher nicht mehr.
+    """
+
+    def execute(self) -> None:
+        aph_ist_gelesen = threading.Event()
+
+        class Beobachtet(Bereitschaft):
+            def warte_auf(self, symbol: str) -> bool:
+                if symbol != "APH":
+                    aph_ist_gelesen.set()
+                return super().warte_auf(symbol)
+
+        bereitschaft = Beobachtet()
+
+        def melde(symbol: str, geliefert: bool) -> None:
+            bereitschaft.melde(symbol, geliefert=geliefert)
+            if symbol == "APH":
+                aph_ist_gelesen.wait(timeout=30)
+
+        def hole_bars() -> None:
+            try:
+                self._backfill(melde, None)
+            finally:
+                bereitschaft.beende()
+
+        faden = threading.Thread(target=hole_bars, daemon=True)
+        faden.start()
+        try:
+            self._analyse(ZIELKERZE, bereitschaft)
+        finally:
+            faden.join()
 
 
 class TestKommandos:
@@ -248,7 +333,7 @@ class TestKommandos:
 
     @pytest.fixture
     def tws(self, monkeypatch: pytest.MonkeyPatch) -> SplittendeTws:
-        doppel = SplittendeTws(new_york(date(2026, 9, 14), 18))
+        doppel = SplittendeTws(new_york(date(2026, 9, 21), 18))
         monkeypatch.setattr(cli, "build_ibkr_bar_source", lambda config: doppel)
         return doppel
 
@@ -288,6 +373,46 @@ class TestKommandos:
         )
         assert bestand(uow_factory) == vorher
 
+    def test_was_nicht_geprueft_wurde_ergibt_rueckgabewert_1(
+        self,
+        config: str,
+        tws: SplittendeTws,
+        uow_factory: UowFactory,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """Eine gekuerzte Antwort und ein Ausfall sind kein 'alles in Ordnung'."""
+        beschaedige_wie_vor_adr_0075(uow_factory)
+        verify = ["--config", config, "verify-bars", "--provider", "ibkr", "--symbols", "APH"]
+
+        tws.nur_letzte_tage = 1
+        assert main(verify) == 1
+        ausgabe = capsys.readouterr().out
+        assert "UNGEPRUEFT" in ausgabe
+        assert "Antwort gekuerzt" in ausgabe
+
+        tws.scheitert = True
+        assert main(verify) == 1
+        assert "FEHLER" in capsys.readouterr().out
+
+    def test_eine_leere_watchlist_ist_kein_bestanden(
+        self, config: str, tws: SplittendeTws, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        (Path(config).parents[1] / "watchlists" / "w.txt").write_text("", encoding="utf-8")
+
+        assert main(["--config", config, "verify-bars", "--provider", "ibkr"]) == 2
+
+    def test_das_kommando_backfill_nennt_die_gesperrte_aktie(
+        self,
+        config: str,
+        tws: SplittendeTws,
+        uow_factory: UowFactory,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        tageslauf(uow_factory, date(2026, 9, 2))
+
+        assert main(["--config", config, "backfill", "--provider", "ibkr"]) == 1
+        assert "Kursreihe gesperrt (1): APH" in capsys.readouterr().out
+
     @pytest.mark.parametrize("kommando", ["verify-bars", "refetch-bars"])
     def test_unbekannte_symbole_werden_abgelehnt(
         self,
@@ -310,6 +435,8 @@ class TestKommandos:
         assert main(["--config", config, kommando, "--symbols", "APH"]) == 2
         assert "--provider ibkr" in capsys.readouterr().err
 
+    @pytest.mark.parametrize("verzahnt", [True, False])
+    @pytest.mark.parametrize("kanal_scheitert", [True, False])
     def test_der_tageslauf_reicht_grund_und_meldung_durch(
         self,
         config: str,
@@ -317,6 +444,8 @@ class TestKommandos:
         uow_factory: UowFactory,
         engine: Engine,
         monkeypatch: pytest.MonkeyPatch,
+        verzahnt: bool,
+        kanal_scheitert: bool,
     ) -> None:
         """Die Naht in ``command_dispatch``: Der Backfill sperrt, die Analyse
         nennt seinen Grund, und jemand erfaehrt davon.
@@ -324,24 +453,16 @@ class TestKommandos:
         Ersetzt ist nur die Entscheidung, **ob** heute ein Lauf faellig ist.
         """
         tageslauf(uow_factory, date(2026, 9, 2))
-        kanal = MitschreibenderKanal()
+        kanal = MitschreibenderKanal(scheitert=kanal_scheitert)
         monkeypatch.setattr(cli, "build_notifier", lambda config, secrets: kanal)
+        monkeypatch.setattr(
+            cli, "DispatchDailyRunUseCase", VerzahnterLauf if verzahnt else SeriellerLauf
+        )
 
-        class SofortigerLauf:
-            def __init__(self, **bausteine: object) -> None:
-                self._bausteine = bausteine
-
-            def execute(self) -> object:
-                backfill, analyse = self._bausteine["backfill"], self._bausteine["analyse"]
-                assert callable(backfill)
-                assert callable(analyse)
-                backfill(None, None)
-                analyse(new_york(date(2026, 9, 14), 12, 45), None)
-                raise AssertionError("Bei einer von zwei Aktien gilt der Lauf als unvollstaendig")
-
-        monkeypatch.setattr(cli, "DispatchDailyRunUseCase", SofortigerLauf)
-
-        with pytest.raises(Exception, match="Nur 1 von 2 Aktien"):
+        # Eine von zwei Aktien ist weniger als die verlangten 90 Prozent. Der
+        # Wortlaut belegt zugleich, dass die Analyse gelaufen ist -- auch dann,
+        # wenn der Kanal die Meldung nicht annimmt.
+        with pytest.raises(MarketDataProviderError, match="Nur 1 von 2 Aktien"):
             main(["--config", config, "dispatch", "--provider", "ibkr"])
 
         with engine.connect() as connection:
@@ -350,7 +471,27 @@ class TestKommandos:
             )
             fehler = {zeile.stock_symbol: zeile.message for zeile in zeilen}
         assert "stimmt nicht mehr mit IBKR ueberein" in fehler["APH"]
-        assert len(kanal.gesendet) == 1
-        betreff, text = kanal.gesendet[0]
+        betreff, text = next(m for m in kanal.gesendet if m[0].startswith("Kursreihe"))
         assert betreff == "Kursreihe gesperrt: APH"
-        assert "refetch-bars --provider ibkr --symbols \"APH\"" in text
+        assert 'refetch-bars --provider ibkr --symbols "APH"' in text
+
+    def test_bei_live_bezug_gilt_die_sperre_des_bestands_nicht(
+        self,
+        config: str,
+        tws: SplittendeTws,
+        uow_factory: UowFactory,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """Die Reihe kommt dann in einem Stueck von der TWS und steht auf einem
+        Niveau -- was im Bestand liegt, rechnet niemand."""
+        inhalt = Path(config).read_text(encoding="utf-8")
+        Path(config).write_text(inhalt.replace("source: stored", "source: live"), encoding="utf-8")
+        tageslauf(uow_factory, date(2026, 9, 2))
+        monkeypatch.setattr(cli, "build_notifier", lambda config, secrets: MitschreibenderKanal())
+        monkeypatch.setattr(cli, "DispatchDailyRunUseCase", SeriellerLauf)
+
+        with contextlib.suppress(AttributeError):  # SeriellerLauf liefert kein Ergebnis
+            main(["--config", config, "dispatch", "--provider", "ibkr"])
+
+        assert "2 Aktien, 0 Kandidaten, 0 Fehler" in capsys.readouterr().out

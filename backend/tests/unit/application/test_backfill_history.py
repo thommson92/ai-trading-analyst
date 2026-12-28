@@ -88,18 +88,18 @@ class TestFehlenderZeitraum:
         assert missing_days(None, JETZT) is None
 
     def test_ein_taeglicher_lauf_fragt_einen_tag_plus_ueberlappung(self) -> None:
-        assert missing_days(JETZT - timedelta(days=1), JETZT) == 2
+        assert missing_days(JETZT - timedelta(days=1), JETZT) == 6
 
     def test_nach_einem_wochenende_wird_das_wochenende_nachgeholt(self) -> None:
         """Der Fall aus ADR 0018: Sonntagsneustart, Start am Montag."""
-        assert missing_days(JETZT - timedelta(days=3), JETZT) == 4
+        assert missing_days(JETZT - timedelta(days=3), JETZT) == 8
 
     def test_nach_einem_laengeren_ausfall_entsprechend_mehr(self) -> None:
-        assert missing_days(JETZT - timedelta(days=21), JETZT) == 22
+        assert missing_days(JETZT - timedelta(days=21), JETZT) == 26
 
-    def test_kurz_nach_dem_letzten_bar_wird_mindestens_ein_tag_geholt(self) -> None:
+    def test_kurz_nach_dem_letzten_bar_wird_die_ueberlappung_geholt(self) -> None:
         """Sonst zoege ein Lauf am selben Tag die laufende Sitzung nicht nach."""
-        assert missing_days(JETZT - timedelta(hours=2), JETZT) == 1
+        assert missing_days(JETZT - timedelta(hours=2), JETZT) == 5
 
     def test_nach_einem_abbruch_mitten_in_der_sitzung(self) -> None:
         """Gezaehlt werden Kalendertage, nicht verstrichene 24 Stunden.
@@ -114,7 +114,7 @@ class TestFehlenderZeitraum:
         naechster_lauf = datetime(2026, 8, 14, 13, 52, tzinfo=UTC)  # 09:52 am Folgetag
 
         assert naechster_lauf - abbruch < timedelta(days=1)
-        assert missing_days(abbruch, naechster_lauf) == 2
+        assert missing_days(abbruch, naechster_lauf) == 6
 
     def test_der_gewoehnliche_lauf_am_folgetag_holt_den_vortag_mit(self) -> None:
         """Auch hier liegen weniger als 24 Stunden dazwischen: letzter Bar um
@@ -122,7 +122,7 @@ class TestFehlenderZeitraum:
         letzter_bar = datetime(2026, 8, 13, 19, 45, tzinfo=UTC)  # 15:45 New Yorker Zeit
         naechster_lauf = datetime(2026, 8, 14, 13, 52, tzinfo=UTC)
 
-        assert missing_days(letzter_bar, naechster_lauf) == 2
+        assert missing_days(letzter_bar, naechster_lauf) == 6
 
 
 class TestAbruf:
@@ -142,7 +142,7 @@ class TestAbruf:
         use_case.execute((ContractSpec(symbol="AAPL"),))
         use_case.execute((ContractSpec(symbol="AAPL"),))
 
-        assert quelle.calls == [("AAPL", None), ("AAPL", 3)]
+        assert quelle.calls == [("AAPL", None), ("AAPL", 7)]
 
     def test_gelieferte_bars_landen_im_bestand(self) -> None:
         bars = [bar(JETZT - timedelta(days=1)), bar(JETZT - timedelta(hours=1))]
@@ -385,13 +385,13 @@ class TestGekuerzteAntwort:
         assert bericht.truncated == ()
 
     def test_der_taegliche_lauf_meldet_nichts(self) -> None:
-        """Der Fehlalarm aus der Inbetriebnahme: Auf eine Anfrage ueber einen
-        Tag liefert IBKR die Bars des laufenden Handelstages. Die reichen
+        """Der Fehlalarm aus der Inbetriebnahme: Auf eine Anfrage ueber wenige
+        Tage liefert IBKR die Bars des laufenden Handelstages. Die reichen
         keine 24 Stunden zurueck -- gekuerzt ist daran nichts."""
         vorher = [bar(JETZT - timedelta(hours=6))]
         bericht = self._bericht([bar(JETZT - timedelta(hours=2))], vorher)
 
-        assert bericht.results[0].requested_days == 1
+        assert bericht.results[0].requested_days == 5
         assert bericht.results[0].covered_days == 0
         assert bericht.truncated == ()
 
@@ -425,65 +425,6 @@ class TestGekuerzteAntwort:
             [bar(JETZT - timedelta(days=299))], [bar(JETZT - timedelta(days=300))]
         )
         assert bericht.empty == ()
-
-
-class TestLueckeZumBestand:
-    """Der genaue Gegenpart zur naeherungsweisen Kuerzungspruefung.
-
-    Beginnt die Antwort spaeter als der letzte gespeicherte Bar, fehlt der
-    Zeitraum dazwischen zweifelsfrei -- und er wird nie von allein nachgeholt,
-    weil der naechste Lauf wieder nur den juengsten Bar kennt.
-    """
-
-    def _bericht(self, bars: list[IntradayBar], vorher: list[IntradayBar]) -> BackfillReport:
-        bestand = InMemoryIntradayBarRepository()
-        bestand.add_all("AAPL", vorher)
-
-        def uow_factory() -> FakeUnitOfWork:
-            return FakeUnitOfWork(
-                FakeStockRepository(),
-                bestand,
-                FakeAnalysisRunRepository(),
-                FakeScreeningResultRepository(),
-                FakeProcessingErrorRepository(),
-            )
-
-        use_case = BackfillHistoryUseCase(
-            FakeBarSource({"AAPL": bars}), uow_factory, now=lambda: JETZT
-        )
-        return use_case.execute((ContractSpec(symbol="AAPL"),))
-
-    def test_eine_antwort_die_spaeter_ansetzt_wird_gemeldet(self) -> None:
-        """Bestand bis vorgestern, Antwort erst ab heute."""
-        bericht = self._bericht([bar(JETZT - timedelta(hours=2))], [bar(JETZT - timedelta(days=2))])
-
-        assert [item.symbol for item in bericht.gaps] == ["AAPL"]
-
-    def test_eine_ueberlappende_antwort_nicht(self) -> None:
-        """Der gewoehnliche Lauf: Die Anfrage reicht ueber die Ueberlappung
-        hinaus zurueck, die Antwort beginnt vor dem letzten Bar."""
-        bericht = self._bericht(
-            [bar(JETZT - timedelta(days=3)), bar(JETZT - timedelta(hours=2))],
-            [bar(JETZT - timedelta(days=2))],
-        )
-
-        assert bericht.gaps == ()
-
-    def test_eine_antwort_die_genau_am_letzten_bar_ansetzt_nicht(self) -> None:
-        letzter = JETZT - timedelta(days=2)
-        bericht = self._bericht([bar(letzter), bar(JETZT - timedelta(hours=2))], [bar(letzter)])
-
-        assert bericht.gaps == ()
-
-    def test_ohne_bestand_gibt_es_keine_luecke(self) -> None:
-        """Beim ersten Lauf gibt es nichts, woran die Antwort ansetzen muesste."""
-        bericht = self._bericht([bar(JETZT - timedelta(hours=2))], [])
-        assert bericht.gaps == ()
-
-    def test_eine_leere_antwort_ist_keine_luecke(self) -> None:
-        """Am Feiertag kommt nichts -- der Bestand bleibt, wie er ist."""
-        bericht = self._bericht([], [bar(JETZT - timedelta(days=2))])
-        assert bericht.gaps == ()
 
 
 class TestSplitnachweis:

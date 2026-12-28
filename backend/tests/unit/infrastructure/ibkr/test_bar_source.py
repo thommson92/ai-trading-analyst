@@ -200,7 +200,7 @@ class TestLaufenderBar:
             self._bar(self.JETZT - timedelta(minutes=7)),  # 13:00, laeuft noch
         ]
 
-        behalten = self._quelle()._without_running_bar(bars)
+        behalten = self._quelle()._without_running_bar(bars, self.JETZT)
 
         assert len(behalten) == 2
         assert behalten[-1].start == self.JETZT - timedelta(minutes=22)
@@ -209,16 +209,18 @@ class TestLaufenderBar:
         """Die Grenze liegt genau bei einer Bar-Laenge -- 12:52 ist fertig."""
         gerade_fertig = self._bar(self.JETZT - timedelta(minutes=15))
 
-        assert self._quelle()._without_running_bar([gerade_fertig]) == (gerade_fertig,)
+        behalten = self._quelle()._without_running_bar([gerade_fertig], self.JETZT)
+
+        assert behalten == (gerade_fertig,)
 
     def test_ausserhalb_der_sitzung_bleibt_alles_stehen(self) -> None:
         """Nach Boersenschluss ist kein Bar mehr in Arbeit."""
         bars = [self._bar(self.JETZT - timedelta(hours=stunden)) for stunden in (5, 4, 3)]
 
-        assert len(self._quelle()._without_running_bar(bars)) == 3
+        assert len(self._quelle()._without_running_bar(bars, self.JETZT)) == 3
 
     def test_eine_leere_lieferung_bleibt_leer(self) -> None:
-        assert self._quelle()._without_running_bar([]) == ()
+        assert self._quelle()._without_running_bar([], self.JETZT) == ()
 
 
 class TestRaster:
@@ -420,6 +422,48 @@ class TestFensterAbruf:
         geliefert = self._quelle(ib).fetch_window(AAPL, rand, 365)
 
         assert len(geliefert) == 2
+
+    def test_ein_bar_der_waehrend_der_antwort_endet_ist_nicht_fertig(self) -> None:
+        """Gefragt um 17:14:59,6, geantwortet um 17:15:00,2: Der 17:00-Bar kam
+        als Zwischenstand an. Gespeichert sperrte er am naechsten Tag eine
+        gesunde Reihe (ADR 0075)."""
+        uhr = [datetime(2026, 8, 14, 17, 14, 59, 600_000, tzinfo=UTC)]
+        laufend = datetime(2026, 8, 14, 17, 0, tzinfo=UTC)
+
+        class LangsameIb(self.FakeIb):  # type: ignore[name-defined, misc]
+            def reqHistoricalData(self, contract: object, **kwargs: object) -> list[object]:  # noqa: N802
+                uhr[0] += timedelta(seconds=0.6)
+                antwort: list[object] = super().reqHistoricalData(contract, **kwargs)
+                return antwort
+
+        quelle = self._quelle(
+            LangsameIb([self.FakeBar(laufend - timedelta(minutes=15)), self.FakeBar(laufend)])
+        )
+        quelle._now = lambda: uhr[0]
+
+        geliefert = quelle.fetch_intraday_bars(AAPL)
+
+        assert [bar.start for bar in geliefert] == [laufend - timedelta(minutes=15)]
+
+    @pytest.mark.parametrize(("sekunden", "fertig"), [(299, False), (300, True)])
+    def test_ein_bar_zaehlt_erst_nach_dem_sicherheitspuffer(
+        self, sekunden: int, fertig: bool
+    ) -> None:
+        """300 Sekunden sind die Grenze, auf der der Dispatcher startet: Um
+        12:50:00 muss der letzte Bar der Zielkerze dabei sein."""
+        ende = datetime(2026, 8, 14, 16, 45, tzinfo=UTC)
+        quelle = IbAsyncBarSource(
+            UNBESETZTER_PORT,
+            native_bar_minutes=15,
+            duration="1 Y",
+            now=lambda: ende + timedelta(seconds=sekunden),
+            safety_buffer_seconds=300,
+        )
+        ib = self.FakeIb([self.FakeBar(ende - timedelta(minutes=15))])
+        quelle._connection = lambda: ib  # type: ignore[method-assign]
+        quelle._qualified = lambda ib, contract: contract  # type: ignore[method-assign]
+
+        assert bool(quelle.fetch_intraday_bars(AAPL)) is fertig
 
     def test_das_raster_gilt_auch_im_rueckwaertsgang(self) -> None:
         """IBKR schneidet am Anfang des Fensters ab -- hier bei jedem Fenster."""

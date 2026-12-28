@@ -10,6 +10,7 @@ entscheidet, ob ein Lauf mit Fixture-Daten oder gegen die echte TWS arbeitet
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -26,6 +27,7 @@ from ai_trading_analyst.bootstrap import (
     build_finnhub_earnings_provider,
     build_frontend_bauer,
     build_fundamental_data_provider,
+    build_ibkr_bar_source,
     build_market_data_provider,
     build_research_provider,
     build_scoring_params,
@@ -46,6 +48,7 @@ from ai_trading_analyst.config.settings import (
     MetricThresholdConfig,
     MissingSecretError,
     ResearchConfig,
+    SchedulerConfig,
     ScoringConfig,
     ScreeningConfig,
     Secrets,
@@ -568,6 +571,17 @@ class TestKonfigurationspruefung:
     def test_ein_negativer_anfrageabstand_wird_abgelehnt(self) -> None:
         with pytest.raises(ValidationError):
             IbkrConfig(minimum_request_interval_seconds=-1.0)
+
+
+class TestSicherheitspufferDerBars:
+    def test_der_adapter_wartet_so_lange_wie_der_dispatcher(self) -> None:
+        """Laenger, und um 12:50 fehlte der letzte Bar der Zielkerze; kuerzer,
+        und halbfertige Schlusskurse sperrten gesunde Reihen (ADR 0075)."""
+        config = AppConfig(scheduler=SchedulerConfig(safety_buffer_seconds=240))
+
+        quelle = build_ibkr_bar_source(config)
+
+        assert quelle._safety_buffer == timedelta(seconds=240)
 
 
 class TestScoringParameter:

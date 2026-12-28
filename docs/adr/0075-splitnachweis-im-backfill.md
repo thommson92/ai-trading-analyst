@@ -33,11 +33,17 @@ der Überlappung.
 
 ### 1. Verglichen wird, was schon da ist — nicht, wie weit der Kurs springt
 
-Wegen `UEBERLAPPUNG_TAGE = 1` enthält jede Antwort auf einen gewöhnlichen
-Abruf Bars, die bereits gespeichert sind. Der Backfill vergleicht deren
-**Schlusskurse bei identischem Zeitstempel**, bevor er etwas ablegt. Weicht
-auch nur einer ab, liefert IBKR die Vergangenheit heute anders als beim
-ersten Abruf.
+Jede Antwort auf einen gewöhnlichen Abruf überlappt sich mit dem Bestand. Der
+Backfill vergleicht die **Schlusskurse bei identischem Zeitstempel**, bevor er
+etwas ablegt. Weicht auch nur einer ab, liefert IBKR die Vergangenheit heute
+anders als beim ersten Abruf.
+
+Die Überlappung steigt dafür von einem auf **fünf Tage**
+(`UEBERLAPPUNG_TAGE`). Der Nachweis braucht Bars von **vor** dem Split in der
+Antwort. Bereinigt IBKR einen Tag verspätet, liegt der Stichtag bereits auf
+neuem Niveau im Bestand. Mit einem Tag Überlappung enthielte die nächste
+Antwort dann nichts Älteres mehr, und der Bruch bliebe für immer unbemerkt.
+Die fünf Tage kosten keine zusätzliche Anfrage.
 
 Der Vergleich ist **exakt**, ohne Toleranz. Beide Zahlen kommen aus derselben
 Quelle und gehen als `double precision` unverändert durch die Datenbank.
@@ -53,8 +59,9 @@ Ein Kurssturz nach Quartalszahlen löste sie aus, ein 5:4-Split nicht.
   nicht das irreführende „Daten des laufenden Handelstages fehlen".
 - Eine eigene Meldung über den Benachrichtigungskanal nennt die Symbole und
   den Handgriff. Keine Kurse
-  ([ADR 0040](0040-inhalt-der-ergebnismeldung.md)). Sie wiederholt sich je
-  Lauf, bis die Reihe repariert ist.
+  ([ADR 0040](0040-inhalt-der-ergebnismeldung.md)). Sie wiederholt sich bei
+  jedem Laufversuch, bis die Reihe repariert ist — an einem Abend, an dem der
+  Lauf aus anderem Grund mehrfach neu startet, also mehrfach.
 
 Der Zustand löst sich nicht von selbst: Der jüngste gespeicherte Bar bleibt
 der alte, also enthält auch die Antwort von morgen dieselbe Abweichung. Das ist
@@ -66,7 +73,7 @@ Liegt ein Bestand vor und enthält die Antwort **keinen** seiner Zeitstempel,
 wird ebenfalls nichts gespeichert, mit eigenem Grund. Bisher wurde in diesem
 Fall abgelegt und die Lücke nur im Bericht des Kommandos `backfill` erwähnt —
 im Tageslauf also gar nicht. Der Fall ist selten (IBKR hat eine lange Antwort
-gekürzt); `backfill --from` holt den Zeitraum mit Überlappung nach.
+gekürzt). Der Handgriff ist derselbe wie nach einem Split: `refetch-bars`.
 
 ### 4. Die Heilung ist ein Handgriff: `refetch-bars`
 
@@ -75,9 +82,10 @@ gekürzt); `backfill --from` holt den Zeitraum mit Überlappung nach.
 - **Erst holen, dann ersetzen.** Alle Fenster werden im Speicher gesammelt;
   Löschen und Einfügen geschehen in **einer** Transaktion. Bricht der Abruf
   ab, steht die alte Reihe unverändert da.
-- **Die neue Reihe muss den Zeitraum der alten abdecken** und reicht
-  mindestens `backtesting.history_years` zurück, soweit IBKR das hergibt. Kommt
-  weniger, wird nichts ersetzt.
+- **Jeder Handelstag des Bestands muss in der neuen Reihe wieder vorkommen**,
+  sonst wird nichts ersetzt. Anfang und Ende allein zu prüfen genügte nicht:
+  Ein gekürztes Fenster in der Mitte ließe beide unberührt. Geholt werden
+  mindestens `backtesting.history_years`, soweit IBKR sie hergibt.
 - **Nur ausdrücklich genannte Symbole aus der Watchliste.** Das Papier muss
   dasselbe sein, das der Tageslauf holt; ein Tippfehler darf keine fremde
   Reihe anlegen.
@@ -89,20 +97,35 @@ die Reihe von APH besteht die Prüfung aus Punkt 1. Der Bruch liegt weiter
 hinten.
 
 `verify-bars` stellt deshalb dieselbe Frage über einen längeren Zeitraum: Es
-holt je Aktie den Standardzeitraum neu (`history_duration`, rund 1,45 Jahre)
-und vergleicht **jeden** gemeinsamen Bar. Es schreibt nichts.
+holt je Aktie den Standardzeitraum neu (`history_duration`, ausgeliefert ein
+Kalenderjahr) und vergleicht **jeden** gemeinsamen Bar. Es schreibt nichts.
+Reicht die Antwort deutlich weniger weit zurück als gefragt, obwohl der
+Bestand älter ist, heißt das Ergebnis „ungeprüft" und nicht „ok".
 
 **Warum dieser Zeitraum genügt.** Zwei Niveaus in einer Reihe setzen voraus,
 dass ein Split **nach** dem ersten Abruf der Reihe lag. Die Bars unmittelbar
-davor stehen dann auf dem alten Niveau. Der Bestand gibt es seit August 2026;
-bis Anfang 2028 liegt jeder mögliche Bruch im Fenster. Danach auch: Seit
-Punkt 1 entstehen keine neuen mehr.
+davor stehen dann auf dem alten Niveau. Den Bestand gibt es seit August 2026;
+bis August 2027 liegt damit jeder mögliche Bruch im Fenster. Die Altlasten
+müssen also vorher geprüft sein — neue entstehen seit Punkt 1 nicht mehr.
 
 ### 6. Abgeschlossene Analysen bleiben, wie sie sind
 
 Die beiden APH-Kandidaten werden nicht nachgerechnet und nicht gelöscht
 (CLAUDE.md, Unveränderlichkeit). Wer sie auswertet, muss wissen, dass sie auf
 der beschädigten Reihe stehen.
+
+### 7. Ein Bar gilt erst fünf Minuten nach seinem Ende als fertig
+
+Punkt 1 macht aus einem ungenauen Bar eine Sperre. Bisher konnte einer in den
+Bestand geraten: Der Adapter prüfte **nach** der Antwort, ob ein Bar zu Ende
+ist. Endete er, während die Antwort unterwegs war, wurde sein Zwischenstand als
+fertig gespeichert — und am nächsten Tag wiche er ab.
+
+Gemessen wird deshalb gegen die Uhrzeit **vor** der Anfrage, und zusätzlich
+gilt `scheduler.safety_buffer_seconds` (300 s) auch für den einzelnen Bar. Was
+IBKR in den ersten Minuten noch nachträgt, steht damit nicht schon im Bestand.
+Verloren geht nichts: Den Bar holt der nächste Lauf. Für die Kerze bis 12:45 ET
+ändert sich nichts, denn auf denselben Puffer wartet bereits der Dispatcher.
 
 ## Verworfen
 
@@ -119,26 +142,37 @@ der beschädigten Reihe stehen.
 ## Konsequenzen
 
 **Offen bis zur Abnahme: Wie oft ändert IBKR einen einzelnen Schlusskurs
-nachträglich?** Der Tageslauf holt den Bar von 12:45 bis 13:00 ET für die
-ersten Aktien wenige Sekunden nach seinem Ende. Trägt IBKR danach einen Umsatz
-nach, weicht genau dieser eine Bar ab — kein Split, aber nach Punkt 1 trotzdem
-eine Sperre. Ob das vorkommt, ist **nicht gemessen**. `verify-bars` misst es:
-Der Bestand enthält die Bars aller Tagesläufe seit September. Deshalb läuft es
-auf dem Server über die ganze Watchliste, **bevor** der erste Tageslauf mit
-dieser Prüfung startet. Häufen sich einzelne Abweichungen, ist Punkt 1 neu zu
-entscheiden. Der Grund am Ergebnis nennt dafür Anzahl, Zeitraum und Verhältnis
-der Abweichungen — ein Split trifft alle gemeinsamen Bars, eine Nachkorrektur
-einzelne.
+nachträglich?** Auch nach Punkt 7 kann das vorkommen, und auch dann sperrt
+Punkt 1 — ohne Split. Wie oft, ist **nicht gemessen**. `verify-bars` misst eine
+Obergrenze: Der Bestand enthält die Bars aller Tagesläufe seit August, darunter
+die Zwischenstände, die Punkt 7 künftig verhindert. Deshalb läuft es auf dem
+Server über die ganze Watchliste, **bevor** der erste Tageslauf mit dieser
+Prüfung startet. Das Ergebnis nennt Anzahl, Zeitraum und Verhältnis der
+Abweichungen; ein Split trifft alle gemeinsamen Bars vor dem Stichtag, eine
+Nachkorrektur einzelne.
+
+- Einzelne Abweichungen, die älter als zwei Wochen sind, sperren nichts. Der
+  Backfill vergleicht nur die letzten Tage.
+- Einzelne Abweichungen aus den letzten zwei Wochen sperren die Aktie beim
+  nächsten Lauf. Sie werden vorher mit `refetch-bars` geholt.
+- Kommen nach der Umstellung weiter einzelne Abweichungen hinzu, ist Punkt 1
+  neu zu entscheiden.
 
 **Weitere Grenzen**
 
-- Bereinigt IBKR erst einen Tag **nach** dem ersten Handelstag auf neuem
-  Niveau, rutscht dieser eine Tag durch. Am Tag darauf greift die Prüfung.
-  Bei APH war die Bereinigung rechtzeitig da.
+- Bereinigt IBKR **verspätet**, liegen die Tage dazwischen auf neuem Niveau im
+  Bestand, und an ihnen wird auf zwei Niveaus gerechnet. Aufgedeckt wird es
+  beim ersten Lauf nach der Bereinigung, solange die Verspätung kürzer ist als
+  die Überlappung. Bei APH war die Bereinigung rechtzeitig da.
 - `deepen-history` hat keine eigene Prüfung. Füllt es nach einem Split
   rückwärts auf, stehen die jüngsten Bars noch auf dem alten Niveau, und der
   nächste Backfill findet es.
-- Eine gesperrte Aktie zählt gegen `scheduler.minimum_completion_ratio`
-  (0,9). Bei rund 190 Titeln sind das 19 gleichzeitige Sperren.
+- Eine gesperrte Aktie zählt gegen `scheduler.minimum_completion_ratio` (0,9),
+  gerechnet auf die Aktien, die nach der Wiederholsperre übrig sind. Bei 150
+  übrigen Titeln sind das mehr als 15 gleichzeitige Sperren. Ist die Schwelle
+  überschritten, gilt **jeder** Lauf bis zur Reparatur als gescheitert und wird
+  im Zeitfenster wiederholt, samt Modellaufrufen.
+- Steht eine gesperrte Aktie zugleich in der Wiederholsperre, erscheint sie
+  nicht am Lauf. Dann trägt allein die eigene Meldung den Hinweis.
 - `refetch-bars` und `verify-bars` brauchen die TWS und benutzen dieselbe
   Client-ID wie der Tageslauf. Sie gehören nicht in sein Zeitfenster.
