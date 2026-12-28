@@ -111,6 +111,12 @@ class TestDatenbankfehler:
         def add_all(self, symbol: str, bars: object) -> int:
             return 0
 
+        def replace_all(self, symbol: str, bars: object) -> int:
+            return 0
+
+        def list_since(self, symbol: str, start: datetime) -> list[IntradayBar]:
+            return []
+
         def list_for(self, symbol: str) -> list[IntradayBar]:
             raise OperationalError("SELECT intraday_bars", {}, Exception("server closed"))
 

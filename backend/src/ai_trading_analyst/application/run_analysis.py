@@ -10,7 +10,7 @@ from __future__ import annotations
 import concurrent.futures
 import contextlib
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Literal
@@ -190,6 +190,16 @@ class StaleDataError(RuntimeError):
     """
 
 
+class BlockedSeriesError(RuntimeError):
+    """Die gespeicherte Kursreihe dieser Aktie laesst sich nicht fortsetzen.
+
+    Der Backfill hat festgestellt, dass Bestand und Anbieter nicht mehr auf
+    demselben Preisniveau stehen (ADR 0075). Ohne diese Unterscheidung fiele
+    die Aktie als ``StaleDataError`` heraus -- richtig, aber mit dem falschen
+    Grund, und niemand holte die Reihe neu.
+    """
+
+
 class RunAnalysisUseCase:
     """Bezieht Aktien ueber einen ``MarketDataProvider``, screent jede Aktie
     mit dem freigegebenen Domain-Screener und persistiert das Ergebnis.
@@ -251,6 +261,7 @@ class RunAnalysisUseCase:
         bereitschaft: Bereitschaft | None = None,
         kerzenvorrat: Kerzenvorrat | None = None,
         export_zeitgrenze: float | None = None,
+        gesperrte_reihen: Mapping[str, str] | None = None,
     ) -> None:
         self._market_data_provider = market_data_provider
         # **None heisst: der Backfill ist schon durch** (ADR 0069). So laeuft
@@ -283,6 +294,11 @@ class RunAnalysisUseCase:
         self._export_zeitgrenze = export_zeitgrenze
         """Wie lange auf den Exportschritt gewartet wird (ADR 0073).
         ``None`` heisst: unbegrenzt, wie bisher."""
+        self._gesperrte_reihen = gesperrte_reihen if gesperrte_reihen is not None else {}
+        """Symbol auf Grund: Reihen, die der Backfill dieses Laufs nicht
+        fortsetzen durfte (ADR 0075). Im verzahnten Tageslauf fuellt sie sich
+        **waehrend** der Analyse -- deshalb wird erst hinter der Wartestelle
+        hineingesehen, und deshalb wird hier nicht kopiert."""
         self._dashboard_url = dashboard_url
         self._repeat_suppression = repeat_suppression
         """``None`` heisst Sperre aus -- fuer manuelle Aufrufer und Tests,
@@ -646,6 +662,9 @@ class RunAnalysisUseCase:
                 # Bestand, den es gibt. Ob der aktuell genug ist, entscheidet
                 # ``_require_expected_candle`` eine Zeile weiter.
                 self._bereitschaft.warte_auf(stock.symbol)
+            sperrgrund = self._gesperrte_reihen.get(stock.symbol)
+            if sperrgrund is not None:
+                raise BlockedSeriesError(sperrgrund)
             with gemessen(_logger, "kerzenserie", symbol=stock.symbol):
                 series = self._market_data_provider.get_candle_series(stock)
             decision_index = len(series) - 1

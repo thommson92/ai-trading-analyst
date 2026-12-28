@@ -486,6 +486,124 @@ class TestLueckeZumBestand:
         assert bericht.gaps == ()
 
 
+class TestSplitnachweis:
+    """Der Abgleich in der Ueberlappung (ADR 0075).
+
+    Nachgestellt ist der Fall APH vom 2026-09-02: Der Lauf dieses Tages legte
+    bis 13:00 New Yorker Zeit auf altem Niveau ab, der naechste bekam denselben
+    Vormittag halbiert zurueck.
+    """
+
+    VORMITTAG = datetime(2026, 9, 2, 16, 45, tzinfo=UTC)
+    MITTAG = VORMITTAG + timedelta(minutes=15)
+
+    @staticmethod
+    def _bar(start: datetime, close: float) -> IntradayBar:
+        return IntradayBar(start=start, open=close, high=close, low=close, close=close, volume=1.0)
+
+    def _lauf(
+        self, bestand: Sequence[IntradayBar], antwort: Sequence[IntradayBar]
+    ) -> tuple[BackfillReport, InMemoryIntradayBarRepository]:
+        use_case, repo = build(FakeBarSource({"APH": antwort}))
+        repo.add_all("APH", bestand)
+        return use_case.execute((ContractSpec(symbol="APH"),)), repo
+
+    def test_eine_neu_bereinigte_antwort_wird_nicht_gespeichert(self) -> None:
+        alt = [self._bar(self.VORMITTAG, 158.4)]
+        bericht, repo = self._lauf(
+            alt, [self._bar(self.VORMITTAG, 79.2), self._bar(self.MITTAG, 80.06)]
+        )
+
+        assert list(repo.list_for("APH")) == alt
+        assert bericht.stored_bars == 0
+        assert [item.symbol for item in bericht.blocked] == ["APH"]
+
+    def test_der_grund_nennt_befund_und_handgriff(self) -> None:
+        bericht, _ = self._lauf(
+            [self._bar(self.VORMITTAG, 158.4)],
+            [self._bar(self.VORMITTAG, 79.2), self._bar(self.MITTAG, 80.06)],
+        )
+
+        fehler = bericht.results[0].error
+        assert fehler is not None
+        assert "1 von 1 gemeinsamen Bars" in fehler
+        assert "2.0000" in fehler
+        assert "refetch-bars" in fehler
+
+    def test_die_aktie_zaehlt_als_ausfall(self) -> None:
+        """Daran haengen Rueckgabewert und Bereitschaftsmeldung."""
+        bericht, _ = self._lauf(
+            [self._bar(self.VORMITTAG, 158.4)], [self._bar(self.VORMITTAG, 79.2)]
+        )
+
+        assert bericht.results[0].failed
+
+    def test_ein_kurssturz_wird_gespeichert(self) -> None:
+        """Stimmt die Vergangenheit, ist auch eine Halbierung eine Bewegung."""
+        bericht, repo = self._lauf(
+            [self._bar(self.VORMITTAG, 158.4)],
+            [self._bar(self.VORMITTAG, 158.4), self._bar(self.MITTAG, 80.06)],
+        )
+
+        assert bericht.blocked == ()
+        assert len(repo.list_for("APH")) == 2
+
+    def test_eine_einzige_abweichung_genuegt(self) -> None:
+        bericht, repo = self._lauf(
+            [self._bar(self.VORMITTAG, 158.4), self._bar(self.MITTAG, 158.5)],
+            [
+                self._bar(self.VORMITTAG, 158.4),
+                self._bar(self.MITTAG, 158.51),
+                self._bar(self.MITTAG + timedelta(minutes=15), 158.6),
+            ],
+        )
+
+        assert len(bericht.blocked) == 1
+        assert len(repo.list_for("APH")) == 2
+
+    def test_ohne_gemeinsamen_bar_gibt_es_keinen_nachweis(self) -> None:
+        """Bisher wurde hier abgelegt und die Luecke nur am Rand erwaehnt."""
+        alt = [self._bar(self.VORMITTAG - timedelta(days=30), 158.4)]
+        bericht, repo = self._lauf(alt, [self._bar(self.MITTAG, 80.06)])
+
+        assert list(repo.list_for("APH")) == alt
+        assert len(bericht.blocked) == 1
+        assert "nicht nachweisbar" in (bericht.results[0].error or "")
+
+    def test_beim_ersten_abruf_gibt_es_nichts_zu_vergleichen(self) -> None:
+        bericht, repo = self._lauf([], [self._bar(self.MITTAG, 80.06)])
+
+        assert bericht.blocked == ()
+        assert len(repo.list_for("APH")) == 1
+
+    def test_eine_leere_antwort_sperrt_nicht(self) -> None:
+        """Am Feiertag kommt nichts -- das ist kein Befund ueber die Reihe."""
+        bericht, _ = self._lauf([self._bar(self.VORMITTAG, 158.4)], [])
+
+        assert bericht.blocked == ()
+        assert not bericht.results[0].failed
+
+    def test_ein_gewoehnlicher_ausfall_ist_keine_sperre(self) -> None:
+        """Ihn behebt der naechste Lauf, die Sperre nicht."""
+        use_case, _ = build(FakeBarSource(errors={"APH": "TWS antwortet nicht"}))
+        bericht = use_case.execute((ContractSpec(symbol="APH"),))
+
+        assert bericht.results[0].failed
+        assert bericht.blocked == ()
+
+    def test_die_uebrigen_aktien_laufen_weiter(self) -> None:
+        neu = [self._bar(self.MITTAG, 50.0)]
+        use_case, repo = build(
+            FakeBarSource({"APH": [self._bar(self.VORMITTAG, 79.2)], "MSFT": neu})
+        )
+        repo.add_all("APH", [self._bar(self.VORMITTAG, 158.4)])
+
+        bericht = use_case.execute((ContractSpec(symbol="APH"), ContractSpec(symbol="MSFT")))
+
+        assert [item.blocked for item in bericht.results] == [True, False]
+        assert list(repo.list_for("MSFT")) == neu
+
+
 class TestLaufzeitmessung:
     """Der Backfill ist der groesste Posten des Tageslaufs -- und war bis
     hierher der am schlechtesten belegte.

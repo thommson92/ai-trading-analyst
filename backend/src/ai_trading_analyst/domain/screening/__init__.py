@@ -4,6 +4,7 @@ Oeffentliche Schnittstelle des Screener-Domainkerns. Fachliche Grundlage ist
 ausschliesslich ``docs/requirements/g1-pruefvorlage.md``.
 """
 
+from .bar_comparison import BarComparison, CloseDeviation, compare_closes
 from .candidate import CandidateRuleParameters, evaluate_candidate, qualifies
 from .candle_aggregation import (
     AggregationResult,
@@ -49,10 +50,12 @@ __all__ = [
     "CROSSING_SIGNALS",
     "SIGNAL_RULE_VERSION",
     "AggregationResult",
+    "BarComparison",
     "CandidateRuleParameters",
     "Candle",
     "CandleAggregationError",
     "CandleSeries",
+    "CloseDeviation",
     "DataIncompleteError",
     "IncompleteCandle",
     "IncompleteReason",
@@ -66,6 +69,7 @@ __all__ = [
     "SignalType",
     "UnsupportedSmoothingMethodError",
     "aggregate_intraday_bars",
+    "compare_closes",
     "compute_indicator_values",
     "ema5_ema20_cross",
     "evaluate_candidate",

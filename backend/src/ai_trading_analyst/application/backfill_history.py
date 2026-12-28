@@ -19,6 +19,13 @@ Zwei Eigenschaften machen den Lauf betriebstauglich (ADR 0014, E3):
 * **Fehlerisoliert.** Faellt eine Aktie aus, laeuft der Rest weiter. Bei rund
   200 Symbolen und einer Stunde Laufzeit waere ein Abbruch beim ersten
   unbekannten Symbol die schlechteste aller Antworten.
+
+Und eine schuetzt den Bestand
+([ADR 0075](../../../../docs/adr/0075-splitnachweis-im-backfill.md)):
+Bevor etwas abgelegt wird, muessen die Schlusskurse der bereits gespeicherten
+Bars mit der Antwort uebereinstimmen. Tun sie es nicht, hat IBKR die
+Vergangenheit neu bereinigt -- meist nach einem Split --, und angehaengte Bars
+staenden auf einem anderen Preisniveau als der Rest der Reihe.
 """
 
 from __future__ import annotations
@@ -33,7 +40,7 @@ from ai_trading_analyst.domain.analysis import (
     HistoricalBarSource,
     UnitOfWork,
 )
-from ai_trading_analyst.domain.screening import IntradayBar
+from ai_trading_analyst.domain.screening import IntradayBar, compare_closes
 from ai_trading_analyst.observability.logging_setup import get_logger
 from ai_trading_analyst.observability.timing import gemessen
 
@@ -69,6 +76,11 @@ UEBERLAPPUNG_TAGE = 1
 Ein Tag Ueberlappung kostet nichts -- doppelte Bars werden beim Speichern
 uebergangen -- und verhindert den Fall, in dem ein Lauf mitten in einem
 Handelstag abbricht und der naechste genau diesen Rest ueberspringt.
+
+**Seit ADR 0075 haengt daran auch der Splitnachweis:** Nur weil jede Antwort
+bereits gespeicherte Bars enthaelt, laesst sich pruefen, ob beide Seiten noch
+auf demselben Preisniveau stehen. Auf null gesetzt, faende der Backfill keinen
+gemeinsamen Bar und legte nichts mehr ab.
 """
 
 STANDARDZEITRAUM_TAGE = 365
@@ -101,6 +113,12 @@ class SymbolBackfill:
     error: str | None = None
     earliest_received: datetime | None = None
     latest_stored_before: datetime | None = None
+    blocked: bool = False
+    """Die Reihe laesst sich nicht fortsetzen (ADR 0075); ``error`` sagt, warum.
+
+    Von einem gewoehnlichen Ausfall unterschieden, weil der naechste Lauf ihn
+    **nicht** behebt: Die Aktie bleibt draussen, bis jemand ihre Reihe neu holt.
+    """
 
     @property
     def failed(self) -> bool:
@@ -164,6 +182,10 @@ class BackfillReport:
         return tuple(result for result in self.results if result.failed)
 
     @property
+    def blocked(self) -> tuple[SymbolBackfill, ...]:
+        return tuple(result for result in self.results if result.blocked)
+
+    @property
     def truncated(self) -> tuple[SymbolBackfill, ...]:
         return tuple(result for result in self.results if result.truncated)
 
@@ -219,6 +241,29 @@ def _covered_days(bars: Sequence[IntradayBar], now: datetime) -> int | None:
     if not bars:
         return None
     return max((now - min(bar.start for bar in bars)).days, 0)
+
+
+def _sperrgrund(stored: Sequence[IntradayBar], delivered: Sequence[IntradayBar]) -> str | None:
+    """Warum diese Antwort nicht an den Bestand angehaengt werden darf (ADR 0075).
+
+    ``None`` heisst: Der Nachweis ist erbracht, beide stehen auf demselben
+    Preisniveau.
+    """
+    vergleich = compare_closes(stored, delivered)
+    if vergleich.deviations:
+        return (
+            "Die gespeicherte Kursreihe stimmt nicht mehr mit IBKR ueberein "
+            f"({vergleich.describe_deviations()}). Vermutlich hat IBKR nach einem "
+            "Split neu bereinigt. Nichts gespeichert; die Reihe mit 'refetch-bars' "
+            "neu holen."
+        )
+    if vergleich.common == 0:
+        return (
+            "Die Antwort enthaelt keinen bereits gespeicherten Bar. Ob sie auf "
+            "demselben Preisniveau steht, ist nicht nachweisbar. Nichts gespeichert; "
+            "die Reihe mit 'refetch-bars' neu holen."
+        )
+    return None
 
 
 class BackfillHistoryUseCase:
@@ -309,6 +354,7 @@ class BackfillHistoryUseCase:
         symbol = contract.symbol
         angefragt: int | None = None
         bestand_vorher: datetime | None = None
+        neu = 0
         try:
             with self._uow_factory() as uow:
                 bestand_vorher = uow.intraday_bars.latest_start(symbol)
@@ -318,19 +364,28 @@ class BackfillHistoryUseCase:
             angefragt = self._request_days(bestand_vorher)
             bars = self._bar_source.fetch_intraday_bars(contract, angefragt)
             with self._uow_factory() as uow:
-                neu = uow.intraday_bars.add_all(symbol, bars)
-                uow.commit()
+                sperrgrund = None
+                if bestand_vorher is not None and bars:
+                    beginn = min(bar.start for bar in bars)
+                    sperrgrund = _sperrgrund(uow.intraday_bars.list_since(symbol, beginn), bars)
+                if sperrgrund is None:
+                    neu = uow.intraday_bars.add_all(symbol, bars)
+                    uow.commit()
         except Exception as error:  # Systemgrenze: eine Aktie, nicht der Lauf
             _logger.warning("%s: %s -- %s", symbol, type(error).__name__, error)
             return SymbolBackfill(
                 symbol=symbol, requested_days=angefragt, error=f"{type(error).__name__}: {error}"
             )
 
+        if sperrgrund is not None:
+            _logger.warning("%s: %s", symbol, sperrgrund)
         return SymbolBackfill(
             symbol=symbol,
             requested_days=angefragt if angefragt is not None else self._default_days,
             received_bars=len(bars),
             stored_bars=neu,
+            error=sperrgrund,
+            blocked=sperrgrund is not None,
             covered_days=_covered_days(bars, self._now()),
             earliest_received=min((bar.start for bar in bars), default=None),
             latest_stored_before=bestand_vorher,
@@ -347,7 +402,8 @@ class BackfillHistoryUseCase:
         Was ``--from`` **nicht** kann: bereits gespeicherte Bars berichtigen.
         Die Ablage laesst Dubletten fallen, damit ein wiederholter Lauf nichts
         anrichtet; ein vorhandener Bar bleibt deshalb stehen, wie er ist.
-        Fuellen laesst sich damit nur, was fehlt.
+        Fuellen laesst sich damit nur, was fehlt. Eine ganze Reihe ersetzt
+        ``refetch-bars`` (ADR 0075).
         """
         if self._from_date is not None:
             return max((self._now().date() - self._from_date).days, 1)
