@@ -2792,6 +2792,78 @@ Kandidaten kamen jeden Abend per Telegram an; dass der Lauf nie fertig wurde,
 sagte sechs Handelstage lang niemand. Die Überfälligkeitsmeldung lag hinter
 der Sperre, die der hängende Lauf hielt.
 
+## Nach einem Aktiensplit
+
+IBKR rechnet nach einem Split die **gesamte** Vergangenheit eines Titels auf
+das neue Niveau um. Der Bestand steht dann noch auf dem alten. Seit
+[ADR 0075](adr/0075-splitnachweis-im-backfill.md) vergleicht der Backfill
+deshalb vor jedem Speichern die Schlusskurse gleicher Zeitpunkte. Weichen sie
+ab, speichert er für diese Aktie nichts, und sie fällt aus dem Lauf.
+
+Zu sehen ist das an drei Stellen:
+
+- eine Meldung mit dem Betreff `Kursreihe gesperrt: <Symbol>`, bei jedem
+  Laufversuch erneut, bis die Reihe repariert ist,
+- der Grund als Fehler der Aktie am Lauf im Dashboard,
+- beim Kommando `backfill` der Abschnitt „Kursreihe gesperrt" am Ende.
+
+Von selbst löst sich die Sperre nicht. **Alle anderen Aktien laufen normal
+weiter**, es eilt also nicht.
+
+### Die Reihe neu holen
+
+**Nicht, während der Tageslauf läuft** (ab 12:50 New Yorker Zeit, in
+Deutschland meist 18:50): Beide benutzen dieselbe Client-ID der TWS, und IBKR
+lässt nur eine Verbindung damit zu. Der deutsche Vormittag ist richtig.
+
+```powershell
+.venv\Scripts\python.exe -m ai_trading_analyst.cli refetch-bars --provider ibkr --symbols "APH"
+```
+
+Das dauert je Aktie einige Minuten. Die alte Reihe bleibt stehen, bis die neue
+vollständig da ist; erst dann wird sie in einem Schritt ersetzt. Bricht der
+Abruf ab, ist nichts verändert, und der Befehl kann einfach wiederholt werden.
+
+| Ausgabe | Bedeutung |
+|---|---|
+| `ersetzt: …` und `berichtigt: … gespeichert/geliefert 2.0000 bis 2.0000` | Repariert. Das Verhältnis ist der Splitfaktor: rund 2,0 bei 2:1 |
+| `ersetzt: …` und `kein gemeinsamer Schlusskurs hat sich geaendert` | Die Reihe war in Ordnung und ist jetzt frisch geholt |
+| `FEHLER IncompleteRefetchError …` | In der Antwort fehlen Handelstage, die gespeichert sind. **Nichts ersetzt** — später wiederholen |
+| `Nicht in der Watchlist: …` | Tippfehler im Symbol. Nichts angefasst |
+
+Rückgabewert `0`: alle genannten Aktien ersetzt. `1`: mindestens eine nicht.
+
+Bereits abgeschlossene Analysen bleiben, wie sie sind. Ein Kandidat, der auf
+einer beschädigten Reihe entstanden ist, wird nicht nachgerechnet.
+
+### Den Bestand prüfen
+
+Der tägliche Vergleich sieht nur die letzten Tage. Ob weiter hinten ein Bruch
+steckt, beantwortet `verify-bars`. Es holt je Aktie ein Jahr, vergleicht jeden
+gemeinsamen Schlusskurs und **ändert nichts**:
+
+```powershell
+.venv\Scripts\python.exe -m ai_trading_analyst.cli verify-bars --provider ibkr --symbols "APH"
+```
+
+Ohne `--symbols` läuft es über die ganze Watchliste. Bei rund 190 Aktien sind
+das gut zwei Stunden, ebenfalls außerhalb des Tageslaufs.
+
+| Ausgabe | Bedeutung | Was zu tun ist |
+|---|---|---|
+| `ok` | Alle gemeinsamen Schlusskurse stimmen überein | nichts |
+| `ABWEICHUNG`, viele Bars, Verhältnis weit weg von 1 (2,0; 0,5; 1,25) | Split | `refetch-bars` |
+| `ABWEICHUNG`, einzelne Bars, Verhältnis nahe 1 (0,99 bis 1,01), jüngste aus den letzten zwei Wochen | Ein einzelner Schlusskurs weicht ab, kein Split. Der nächste Lauf sperrte die Aktie | `refetch-bars` |
+| dasselbe, aber alle älter als zwei Wochen | Für die Signale ohne Belang, sperrt nichts | nichts; auf Wunsch `refetch-bars` |
+| `UNGEPRUEFT` oder `FEHLER` | Nicht oder zu wenig verglichen. Das ist **kein** „ok" | wiederholen |
+
+Rückgabewert `0`: alles stimmt überein. `1`: mindestens eine Abweichung oder
+ungeprüfte Aktie.
+
+Kommen einzelne Abweichungen nahe 1 regelmäßig neu hinzu, korrigiert IBKR
+Schlusskurse öfter als angenommen. Dann ist ADR 0075, Punkt 1 neu zu
+entscheiden, statt jede Woche Reihen neu zu holen.
+
 ## Ruhezeiten um die eigenen Handelszeitpunkte
 
 > **Derzeit abgeschaltet** (seit 2026-12-27,
