@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import NAMESPACE_DNS, uuid5
 from zoneinfo import ZoneInfo
@@ -141,7 +142,7 @@ def test_ohne_markt_bleiben_seine_felder_leer(reihe: CandleSeries) -> None:
 
     assert not ohne.market_available
     assert all(b.market.above_average == (None, None, None) for b in ohne.observations)
-    fragen = [*ohne.fresh.side, *ohne.known.side]
+    fragen = [*ohne.evaluation.fresh.side, *ohne.evaluation.known.side]
     assert all(f.comparison is None for f in fragen if f.label.startswith("S&P 500"))
     assert any(f.label.startswith("S&P 500") for f in fragen)
 
@@ -149,12 +150,12 @@ def test_ohne_markt_bleiben_seine_felder_leer(reihe: CandleSeries) -> None:
 def test_die_zeitraeume_trennen_nach_verfall(messung: PutMeasurement) -> None:
     neu = [b for b in messung.observations if b.trade.expiration < FRESH_UNTIL]
     alt = [b for b in messung.observations if b.trade.expiration >= FRESH_UNTIL]
-    alle_neu, alle_alt = messung.fresh.by_points[0].metrics, messung.known.by_points[0].metrics
+    alle_neu = messung.evaluation.fresh.by_points[0].metrics
+    alle_alt = messung.evaluation.known.by_points[0].metrics
 
     assert neu and alt
     assert alle_neu is not None and alle_neu.trades == len(neu)
     assert alle_alt is not None and alle_alt.trades == len(alt)
-    assert set(messung.verdicts) == {"H1", "H2", "H3"}
 
 
 def test_die_gegenprobe_prueft_denselben_strike_nach_25_handelstagen(
@@ -167,7 +168,7 @@ def test_die_gegenprobe_prueft_denselben_strike_nach_25_handelstagen(
 
     alle = [b.above_strike_after_fixed_term for b in messung.observations]
     assert {True, False} <= set(alle)
-    haupt = messung.fresh.main[0]
+    haupt = messung.evaluation.fresh.main[0]
     assert haupt.fixed_term is not None and all(0 <= anteil <= 1 for anteil in haupt.fixed_term)
 
 
@@ -179,6 +180,34 @@ def test_ausgeschlossene_und_fehlerhafte_aktien_stehen_im_ergebnis(
     assert ergebnis.excluded == ("WEG",)
     assert ergebnis.failed == {"KAPUTT": "lueckenhaft"}
     assert ergebnis.stocks == 1
+
+
+def test_eine_kaputte_marktreihe_kostet_nur_die_marktfragen(reihe: CandleSeries) -> None:
+    ergebnis = messen({"AAA": reihe, MARKET_SYMBOL: None})
+
+    assert ergebnis.failed == {MARKET_SYMBOL: "lueckenhaft"}
+    assert not ergebnis.market_available
+    assert ergebnis.observations
+
+
+def test_der_markt_laesst_sich_ausschliessen_und_wird_auf_spruenge_geprueft(
+    reihe: CandleSeries,
+) -> None:
+    ohne = messen({"AAA": reihe, MARKET_SYMBOL: reihe}, frozenset({MARKET_SYMBOL}))
+    mit_sprung = messen({"AAA": reihe, MARKET_SYMBOL: kurve(sturz_an=501)})
+
+    assert ohne.excluded == (MARKET_SYMBOL,)
+    assert not ohne.market_available
+    assert [s.symbol for s in mit_sprung.jumps] == [MARKET_SYMBOL]
+
+
+def test_nur_die_annahmen_des_messplans_entscheiden(reihe: CandleSeries) -> None:
+    gegenprobe = MeasurePutsUseCase(
+        Anbieter({"AAA": reihe}), REGEL, replace(OPTIONEN, volatility_uplift=1.3), NEW_YORK
+    ).execute()
+
+    assert messen({"AAA": reihe}).decides
+    assert not gegenprobe.decides
 
 
 def test_ein_kurssturz_wird_gemeldet_und_bleibt_in_der_messung() -> None:
@@ -197,8 +226,8 @@ def test_ein_kurssturz_wird_gemeldet_und_bleibt_in_der_messung() -> None:
 
 def test_auswahl_nach_punkten_nimmt_je_tag_hoechstens_drei(reihe: CandleSeries) -> None:
     fuenf = messen(dict.fromkeys(("A", "B", "C", "D", "E"), reihe))
-    kandidaten = fuenf.known.by_points[1].metrics
-    je_tag = {zeile.label: zeile.metrics for zeile in fuenf.known.selection}
+    kandidaten = fuenf.evaluation.known.by_points[1].metrics
+    je_tag = {zeile.label: zeile.metrics for zeile in fuenf.evaluation.known.selection}
 
     assert kandidaten is not None
     auswahl = je_tag["3 je Tag nach Punkten"]

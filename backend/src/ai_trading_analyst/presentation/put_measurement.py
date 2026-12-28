@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-from collections.abc import Sequence
 from pathlib import Path
 
 from ai_trading_analyst.application.measure_puts import (
@@ -23,6 +22,8 @@ from ai_trading_analyst.domain.backtesting.group_comparison import (
     ends_above_strike,
 )
 from ai_trading_analyst.domain.backtesting.market_context import TREND_LENGTHS
+from ai_trading_analyst.domain.backtesting.options_trade import OPTIONS_BACKTEST_VERSION
+from ai_trading_analyst.domain.screening import SIGNAL_RULE_VERSION
 
 _FRAGEN = {
     "H1": "Halten Aktien nach starkem Rueckgang den Strike oefter?",
@@ -32,27 +33,36 @@ _FRAGEN = {
 
 
 def render_measurement(messung: PutMeasurement) -> str:
+    auswertung = messung.evaluation
     return "\n".join(
         (
             *_grundlage(messung),
             "",
             f"##### NEUE DATEN: Verfall vor dem {FRESH_UNTIL:%d.%m.%Y} -- nur das entscheidet",
-            *_hauptfragen(messung.fresh, messung),
-            *_zeitraum(messung.fresh),
+            *_hauptfragen(auswertung.fresh, messung),
+            *_zeitraum(auswertung.fresh),
             "",
             f"##### ABLESEZEITRAUM: Verfall ab dem {FRESH_UNTIL:%d.%m.%Y} -- entscheidet nichts",
-            *_hauptfragen(messung.known, None),
-            *_zeitraum(messung.known),
+            *_hauptfragen(auswertung.known, None),
+            *_zeitraum(auswertung.known),
         )
     )
 
 
 def _grundlage(messung: PutMeasurement) -> list[str]:
+    annahmen = messung.options_params
+    einstiege = [b.trade.entry_date for b in messung.observations]
     zeilen = [
         f"=== Wende-Punkte (ADR 0080): {messung.stocks} Aktien, "
         f"{len(messung.observations)} simulierte Put-Verkaeufe ===",
         "Praemie und Strike sind MODELLIERT, Quartalszahlen sind NICHT gefiltert.",
-        f"Entscheidungspunkte ohne vollstaendigen Trade: {messung.without_trade}",
+        f"Signalregel {SIGNAL_RULE_VERSION}, Put-Modell {OPTIONS_BACKTEST_VERSION}",
+        f"Volatilitaetsaufschlag {annahmen.volatility_uplift:.2f}, "
+        f"Zins {annahmen.risk_free_rate:.2%}, Abschlag {annahmen.execution_haircut:.2%}, "
+        f"Laufzeit {annahmen.min_days_to_expiration}-{annahmen.max_days_to_expiration} Tage "
+        f"(Ziel {annahmen.target_days_to_expiration}), Delta {annahmen.target_delta:.2f}",
+        f"Einstiege vom {min(einstiege):%d.%m.%Y} bis {max(einstiege):%d.%m.%Y}",
+        f"Entscheidungspunkte ohne simulierten Trade: {messung.without_trade}",
         f"Ausgeschlossen: {', '.join(messung.excluded) or 'keine'}",
         f"S&P 500 (SPY): {'vorhanden' if messung.market_available else 'FEHLT, Felder leer'}",
     ]
@@ -88,11 +98,11 @@ def _hauptfragen(bericht: PeriodReport, messung: PutMeasurement | None) -> list[
             f"  {jahr}: {_kurz(a)} gegen {_kurz(b)}" for jahr, (a, b) in vergleich.by_year.items()
         )
         if messung is not None:
-            zeilen.extend(_urteil(messung.verdicts[frage.label]))
+            zeilen.extend(_urteil(messung.evaluation.verdicts[frage.label], messung.decides))
     return zeilen
 
 
-def _urteil(urteil: Verdict | None) -> list[str]:
+def _urteil(urteil: Verdict | None, entscheidet: bool) -> list[str]:
     if urteil is None:
         return []
     jahre = ", ".join(str(jahr) for jahr in urteil.years_won) or "keine"
@@ -102,8 +112,17 @@ def _urteil(urteil: Verdict | None) -> list[str]:
         f"(je {MINIMUM_TRADES_PER_YEAR}+ Trades): "
         f"{_ja(len(urteil.years_won) >= REQUIRED_YEARS)} ({jahre})",
         f"  Schlechtestes Jahr nicht schlechter: {_ja(urteil.worst_year_held)}",
-        f"  ==> {'BESTANDEN' if urteil.passed else 'NICHT BESTANDEN'}",
+        f"  ==> {_ergebnis(urteil.passed, entscheidet)}",
     ]
+
+
+def _ergebnis(bestanden: bool, entscheidet: bool) -> str:
+    if entscheidet:
+        return "BESTANDEN" if bestanden else "NICHT BESTANDEN"
+    return (
+        "Gegenprobe mit anderen Annahmen, entscheidet nicht: "
+        f"Grenze {'erreicht' if bestanden else 'verfehlt'}"
+    )
 
 
 def _zeitraum(bericht: PeriodReport) -> list[str]:
@@ -128,6 +147,12 @@ def _nebenfrage(frage: NamedComparison) -> list[str]:
         _kennzahlen(f"  {frage.label_a}", frage.comparison.a),
         _kennzahlen(f"  {frage.label_b}", frage.comparison.b),
         f"    {_vorsprung(frage)}",
+        "    je Jahr: "
+        + ", ".join(
+            f"{jahr} {a.above_strike:.0%}/{b.above_strike:.0%}"
+            for jahr, (a, b) in frage.comparison.by_year.items()
+            if a is not None and b is not None
+        ),
     ]
 
 
@@ -168,6 +193,7 @@ def _ja(wert: bool) -> str:
 
 
 _SPALTEN = (
+    "signalregel", "putmodell", "aufschlag",
     "symbol", "einstieg", "verfall", "kurs", "strike", "volatilitaet", "praemie",
     "ueber_strike", "ueber_strike_25_tage", "ergebnis_gehalten", "ergebnis_gemanagt", "kapital",
     "regel", "erster_trigger", "punkte",
@@ -177,12 +203,17 @@ _SPALTEN = (
 )
 
 
-def write_observations(ziel: Path, beobachtungen: Sequence[PutObservation]) -> None:
+def write_observations(ziel: Path, messung: PutMeasurement) -> None:
     """Je Trade eine Zeile. Ein leeres Feld heisst unbekannt, nie null."""
+    herkunft = [
+        SIGNAL_RULE_VERSION,
+        OPTIONS_BACKTEST_VERSION,
+        messung.options_params.volatility_uplift,
+    ]
     with ziel.open("w", encoding="utf-8", newline="") as datei:
         schreiber = csv.writer(datei)
         schreiber.writerow(_SPALTEN)
-        schreiber.writerows(_zeile(beobachtung) for beobachtung in beobachtungen)
+        schreiber.writerows([*herkunft, *_zeile(b)] for b in messung.observations)
 
 
 def _zeile(b: PutObservation) -> list[object]:

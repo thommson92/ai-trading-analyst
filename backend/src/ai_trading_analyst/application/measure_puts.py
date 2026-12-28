@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Hashable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import date
 from itertools import pairwise
 from zoneinfo import ZoneInfo
@@ -60,8 +60,15 @@ MANY_POINTS = 3
 JUMP_LIMIT = 0.30
 """Ab diesem Kurssprung zwischen zwei Kerzen steht die Stelle im Bericht."""
 
+DECIDING_PARAMETERS = OptionsBacktestParameters()
+"""Die Annahmen, unter denen der Messplan entscheidet. Jeder Lauf mit anderen
+ist eine Gegenprobe (ADR 0058, Festlegung 2: das Ergebnis gehoert als Band
+gelesen)."""
+
 EXCEPTIONAL = 0.90
 QUIET = 0.10
+HOT_MARKET = 0.60
+SOLD_OUT_MARKET = 0.30
 PER_DAY = 3
 PER_WEEK = 2
 
@@ -131,22 +138,35 @@ class PeriodReport:
 
 
 @dataclass(frozen=True, slots=True)
-class PutMeasurement:
-    observations: tuple[PutObservation, ...]
-    stocks: int
-    excluded: tuple[str, ...]
-    failed: Mapping[str, str]
-    """Nicht auswertbare Aktien mit Grund."""
-    without_trade: int
-    """Entscheidungspunkte ohne vollstaendigen Trade: kein Verfall im
-    Fenster, zu wenig Historie, oder die Reihe endet vorher."""
-    market_available: bool
-    jumps: tuple[PriceJump, ...]
+class Evaluation:
+    """Das Ergebnis des Messplans fuer eine Menge von Beobachtungen."""
+
     fresh: PeriodReport
     """Verfall vor dem Ablesezeitraum -- nur hieran wird entschieden."""
     known: PeriodReport
     """Der Zeitraum, an dem die Schwellen abgelesen sind."""
-    verdicts: Mapping[str, Verdict | None] = field(default_factory=dict)
+    verdicts: Mapping[str, Verdict | None]
+    """Je Hauptfrage, aus ``fresh``. ``None``, wenn eine Gruppe leer ist."""
+
+
+@dataclass(frozen=True, slots=True)
+class PutMeasurement:
+    observations: tuple[PutObservation, ...]
+    evaluation: Evaluation
+    options_params: OptionsBacktestParameters
+    stocks: int
+    excluded: tuple[str, ...]
+    failed: Mapping[str, str]
+    """Nicht auswertbare Reihen mit Grund."""
+    without_trade: int
+    """Entscheidungspunkte ohne simulierten Trade: kein Verfall im Fenster, zu
+    wenig Historie, oder die Reihe endet deutlich vor dem Verfall."""
+    market_available: bool
+    jumps: tuple[PriceJump, ...]
+
+    @property
+    def decides(self) -> bool:
+        return self.options_params == DECIDING_PARAMETERS
 
 
 class MeasurePutsUseCase:
@@ -168,46 +188,48 @@ class MeasurePutsUseCase:
         on_progress: Callable[[str, int], None] | None = None,
     ) -> PutMeasurement:
         aktien = {stock.symbol: stock for stock in self._provider.list_stocks()}
-        markt = None
-        if MARKET_SYMBOL in aktien:
-            reihe = self._provider.get_candle_series(aktien.pop(MARKET_SYMBOL))
-            markt = ContextSeries(reihe, self._zeitzone)
-
-        beobachtungen: list[PutObservation] = []
         fehler: dict[str, str] = {}
         spruenge: list[PriceJump] = []
-        ohne_trade = ausgewertet = 0
-        for symbol, stock in aktien.items():
-            if symbol in excluded:
-                continue
+
+        def lade(symbol: str) -> CandleSeries | None:
+            if symbol not in aktien or symbol in excluded:
+                return None
             try:
-                series = self._provider.get_candle_series(stock)
+                series = self._provider.get_candle_series(aktien[symbol])
             except MarketDataProviderError as error:
                 fehler[symbol] = str(error)
+                return None
+            spruenge.extend(self._jumps(symbol, series))
+            return series
+
+        # Auch der Markt geht diesen Weg: Eine lueckenhafte Marktreihe kostet
+        # die Nebenfragen, nicht den ganzen Lauf.
+        marktreihe = lade(MARKET_SYMBOL)
+        markt = ContextSeries(marktreihe, self._zeitzone) if marktreihe is not None else None
+
+        beobachtungen: list[PutObservation] = []
+        ohne_trade = ausgewertet = 0
+        for symbol in aktien:
+            series = lade(symbol) if symbol != MARKET_SYMBOL else None
+            if series is None:
                 continue
             eigene, fehlend = self._observe(symbol, series, markt)
             beobachtungen.extend(eigene)
-            spruenge.extend(self._jumps(symbol, series))
             ohne_trade += fehlend
             ausgewertet += 1
             if on_progress is not None:
                 on_progress(symbol, len(eigene))
 
-        neu = _period_report([b for b in beobachtungen if b.trade.expiration < FRESH_UNTIL])
         return PutMeasurement(
             observations=tuple(beobachtungen),
+            evaluation=evaluate(beobachtungen),
+            options_params=self._options,
             stocks=ausgewertet,
             excluded=tuple(sorted(excluded & aktien.keys())),
             failed=fehler,
             without_trade=ohne_trade,
             market_available=markt is not None,
             jumps=tuple(spruenge),
-            fresh=neu,
-            known=_period_report([b for b in beobachtungen if b.trade.expiration >= FRESH_UNTIL]),
-            verdicts={
-                frage.label: judge(frage.comparison) if frage.comparison else None
-                for frage in neu.main
-            },
         )
 
     def _observe(
@@ -287,7 +309,40 @@ class MeasurePutsUseCase:
         return spruenge
 
 
-def _period_report(beobachtungen: Sequence[PutObservation]) -> PeriodReport:
+def evaluate(beobachtungen: Sequence[PutObservation]) -> Evaluation:
+    """Wendet den Messplan an. Reine Rechnung, ohne Kurse und Anbieter."""
+    breite = market_breadth(beobachtungen)
+    neu = _period_report([b for b in beobachtungen if b.trade.expiration < FRESH_UNTIL], breite)
+    return Evaluation(
+        fresh=neu,
+        known=_period_report(
+            [b for b in beobachtungen if b.trade.expiration >= FRESH_UNTIL], breite
+        ),
+        verdicts={
+            frage.label: judge(frage.comparison) if frage.comparison else None
+            for frage in neu.main
+        },
+    )
+
+
+def market_breadth(beobachtungen: Sequence[PutObservation]) -> dict[date, float]:
+    """Je Tag der Anteil der Aktien ueber ihrem kurzfristigen Durchschnitt.
+
+    Aus **allen** Entscheidungspunkten, nicht nur den Kandidaten: Die
+    Kandidatenregel verlangt einen Kurs ueber dem EMA 20, und unter
+    Kandidaten allein waere der Markt immer breit.
+    """
+    je_tag: dict[date, list[bool]] = defaultdict(list)
+    for beobachtung in beobachtungen:
+        darueber = beobachtung.stock.above_average[0]
+        if darueber is not None:
+            je_tag[beobachtung.trade.entry_date].append(darueber)
+    return {tag: sum(werte) / len(werte) for tag, werte in je_tag.items()}
+
+
+def _period_report(
+    beobachtungen: Sequence[PutObservation], breite: Mapping[date, float]
+) -> PeriodReport:
     kandidaten = [b for b in beobachtungen if b.first_of_episode]
     return PeriodReport(
         main=(
@@ -304,7 +359,7 @@ def _period_report(beobachtungen: Sequence[PutObservation]) -> PeriodReport:
                 [b for b in beobachtungen if b.many_points], lambda b: b.qualifies,
             ),
         ),
-        side=tuple(_side_questions(kandidaten)),
+        side=tuple(_side_questions(kandidaten, breite)),
         by_points=(
             _metrics("alle Aktien, jeder Tag", beobachtungen),
             _metrics("alle Kandidaten", kandidaten),
@@ -371,8 +426,28 @@ def _metrics(label: str, beobachtungen: Sequence[PutObservation]) -> NamedMetric
 type _Kontext = Callable[[PutObservation], MarketContext]
 
 
-def _side_questions(kandidaten: Sequence[PutObservation]) -> list[NamedComparison]:
-    fragen: list[NamedComparison] = []
+def _side_questions(
+    kandidaten: Sequence[PutObservation], breite: Mapping[date, float]
+) -> list[NamedComparison]:
+    fragen = [
+        _compare(
+            f"Marktbreite {name}",
+            f"ab {grenze:.0%}",
+            "darunter",
+            kandidaten,
+            _breite_ab(breite, grenze),
+        )
+        for name, grenze in (("hoch", HOT_MARKET), ("nicht ausverkauft", SOLD_OUT_MARKET))
+    ]
+    fragen.append(
+        _compare(
+            "Aktie: Trendkombination",
+            "Ruecksetzer im Aufwaertstrend",
+            "Wende im Abwaertstrend",
+            kandidaten,
+            _ruecksetzer_statt_wende,
+        )
+    )
     bereiche: tuple[tuple[str, _Kontext], ...] = (
         ("Aktie", lambda b: b.stock),
         ("S&P 500", lambda b: b.market),
@@ -405,6 +480,25 @@ def _ueber_durchschnitt(
     kontext: _Kontext, stelle: int
 ) -> Callable[[PutObservation], bool | None]:
     return lambda beobachtung: kontext(beobachtung).above_average[stelle]
+
+
+def _breite_ab(
+    breite: Mapping[date, float], grenze: float
+) -> Callable[[PutObservation], bool | None]:
+    def zuordnung(beobachtung: PutObservation) -> bool | None:
+        anteil = breite.get(beobachtung.trade.entry_date)
+        return None if anteil is None else anteil >= grenze
+
+    return zuordnung
+
+
+def _ruecksetzer_statt_wende(beobachtung: PutObservation) -> bool | None:
+    """Wahr bei kurz unten und lang oben, falsch beim Gegenteil. Zeigen beide
+    Trends in dieselbe Richtung, gehoert der Punkt in keine der Gruppen."""
+    kurz, _, lang = beobachtung.stock.above_average
+    if kurz is None or lang is None or kurz == lang:
+        return None
+    return lang
 
 
 def _schwankung_ab(

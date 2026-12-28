@@ -128,6 +128,31 @@ class TestBlickformel:
 
         assert self._score({}, self.MITTEL) == pytest.approx(-0.8041 + dauer + abstand)
 
+    @pytest.mark.parametrize(
+        ("feld", "streuung", "gewicht"),
+        [
+            ("rsi_lead", 6.7426, 0.7827),
+            ("lowest_rsi", 6.8489, -0.4245),
+            ("room_atr", 2.9611, 0.3402),
+            ("efficiency", 0.0889, 0.5148),
+        ],
+    )
+    def test_eine_streuung_mehr_bringt_genau_das_gewicht(
+        self, feld: str, streuung: float, gewicht: float
+    ) -> None:
+        hoeher = replace(self.MITTEL, **{feld: getattr(self.MITTEL, feld) + streuung})
+        vorher, nachher = self._score({}, self.MITTEL), self._score({}, hoeher)
+
+        assert vorher is not None and nachher is not None
+        assert nachher - vorher == pytest.approx(gewicht)
+
+    def test_der_abstand_zum_ema20_zaehlt_in_atr(self) -> None:
+        naeher = self._score({61: replace(RUHIG, ema20=99.5)}, self.MITTEL)
+        auf = self._score({}, self.MITTEL)
+
+        assert naeher is not None and auf is not None
+        assert naeher - auf == pytest.approx(1.0841 * 0.5 / 0.6555)
+
     def test_ausreisser_sind_auf_drei_streuungen_begrenzt(self) -> None:
         weit = self._score({}, replace(self.MITTEL, room_atr=100.0))
         noch_weiter = self._score({}, replace(self.MITTEL, room_atr=1000.0))

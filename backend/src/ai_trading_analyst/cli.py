@@ -2317,7 +2317,7 @@ def command_measure_puts(args: argparse.Namespace) -> int:
 
     print(render_measurement(messung))
     if args.output is not None:
-        write_observations(args.output, messung.observations)
+        write_observations(args.output, messung)
         print(f"\nEinzelne Trades: {args.output}", file=sys.stderr)
     return 0
 
@@ -5003,7 +5003,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Schreibt jeden einzelnen Trade als CSV in diese Datei.",
     )
     wendepunkte.add_argument(
-        "--volatility-uplift", type=float, default=1.15, help="Wie bei 'options-backtest'."
+        "--volatility-uplift",
+        type=float,
+        default=1.15,
+        help=(
+            "Wie bei 'options-backtest'. Nur die Vorgabe entscheidet; andere "
+            "Werte sind Gegenproben (ADR 0080)."
+        ),
     )
     wendepunkte.add_argument(
         "--risk-free-rate", type=float, default=0.04, help="Wie bei 'options-backtest'."

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
@@ -74,6 +75,35 @@ class TestVergleich:
         assert vergleich.lead == pytest.approx(0.8)
         assert vergleich.same_day_lead == pytest.approx(0.0)
 
+    def test_ein_tag_mit_vielen_trades_wiegt_mehr(self) -> None:
+        """Ein Tag 1 gegen 1 mit vollem Unterschied, einer 9 gegen 9 ohne:
+        Gewichte 0,5 und 4,5, also ein Zehntel und nicht die Haelfte."""
+        duenn, voll = STICHTAG, STICHTAG + timedelta(days=1)
+
+        vergleich = compare_groups(
+            [trade(True, tag=duenn), *[trade(tag=voll)] * 9],
+            [trade(False, tag=duenn), *[trade(tag=voll)] * 9],
+        )
+
+        assert vergleich is not None
+        assert vergleich.same_day_lead == pytest.approx(0.1)
+
+    def test_die_schwankungsbreite_zieht_ganze_bloecke(self) -> None:
+        """25 Tage mit vollem Vorsprung, 25 ohne. Zwei Bloecke, also kann eine
+        Ziehung nur 0, 0,5 oder 1 ergeben -- und 0 wie 1 treffen je ein
+        Viertel. Einzeln gezogene Tage laegen eng um 0,5."""
+        a, b = [], []
+        for i in range(50):
+            tag = STICHTAG + timedelta(days=i)
+            a.append(trade(True, tag=tag))
+            b.append(trade(i >= 25, tag=tag))
+
+        vergleich = compare_groups(a, b)
+
+        assert vergleich is not None
+        assert vergleich.lead == pytest.approx(0.5)
+        assert vergleich.band == (0.0, 1.0)
+
     def test_ohne_gemeinsamen_tag_bleibt_er_unbekannt(self) -> None:
         vergleich = compare_groups([trade()], [trade(tag=STICHTAG + timedelta(days=1))])
 
@@ -142,11 +172,23 @@ class TestBestehensgrenze:
         assert judge(vergleich(0.031, alle)).passed
         assert not judge(vergleich(0.029, alle)).passed
 
-    def test_ein_duennes_jahr_und_eines_ausserhalb_zaehlen_nicht(self) -> None:
-        duenn = (werte(0.9, trades=29), werte(0.8))
-        jahre = {2021: BESSER, 2022: duenn, 2023: BESSER, 2024: BESSER, 2026: BESSER}
+    def test_genau_drei_punkte_scheitern_nicht_an_der_gleitkommazahl(self) -> None:
+        alle = dict.fromkeys((2022, 2023, 2024, 2025), BESSER)
+        genau = replace(vergleich(jahre=alle), a=werte(0.83), b=werte(0.80))
 
-        assert judge(vergleich(jahre=jahre)).years_won == (2023, 2024)
+        assert genau.lead < 0.03
+        assert judge(genau).passed
+
+    def test_ein_duennes_jahr_und_eines_ausserhalb_zaehlen_nicht(self) -> None:
+        a_duenn = (werte(0.9, trades=29), werte(0.8))
+        b_duenn = (werte(0.9), werte(0.8, trades=29))
+        gerade_genug = (werte(0.9, trades=30), werte(0.8, trades=30))
+        jahre = {
+            2021: BESSER, 2022: a_duenn, 2023: b_duenn, 2024: gerade_genug, 2025: BESSER,
+            2026: BESSER,
+        }
+
+        assert judge(vergleich(jahre=jahre)).years_won == (2024, 2025)
 
     def test_ein_schlimmeres_schlechtestes_jahr_kippt_das_urteil(self) -> None:
         """Verglichen wird das schlechteste Jahr von A mit dem schlechtesten

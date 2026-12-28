@@ -66,6 +66,11 @@ Werte, gibt es **keine** Punktzahl, nicht eine niedrigere.
 
 Verkauft wird jeweils der Put aus ADR 0058, bis zum Verfall gehalten.
 
+Gezählt wird ab der 251. Kerze einer Reihe, auch bei H1. So lange braucht die
+Kandidatenregel zum Einschwingen, und alle Gruppen sollen auf denselben Tagen
+stehen. Reicht der Bestand bis August 2021 zurück, beginnen die Einstiege etwa im
+Februar 2022. Der Bericht nennt den tatsächlichen Zeitraum.
+
 **Maßgeblich ist der Anteil der Trades, die am Verfall über dem Strike enden.**
 Daneben stehen der mittlere Ertrag auf das gebundene Kapital und der Anteil
 der Trades mit Gewinn. Sie werden nicht miteinander verrechnet.
@@ -88,11 +93,17 @@ entscheidet nichts.
 Das Jahr ist das Jahr des Einstiegs. Auch Bedingung 3 betrachtet nur Jahre von
 2022 bis 2025, in denen beide Gruppen mindestens 30 Trades haben.
 
+**Es entscheidet der Lauf mit dem Volatilitätsaufschlag 1,15**, Zins 4 % und
+Abschlag 2 %. Der Aufschlag ist gesetzt und nicht gemessen, und er verschiebt
+den Strike. Deshalb läuft die Messung zusätzlich mit 1,00 und 1,30 (ADR 0058,
+Festlegung 2). Wird eine bestandene Hauptfrage dort verfehlt, gilt sie als
+**nicht belastbar** und löst keine Änderung aus.
+
 Zusätzlich werden drei Größen ausgewiesen, die nicht entscheiden: der
 Unterschied **innerhalb desselben Tages** (er nimmt den Einfluss guter und
 schlechter Markttage heraus), der Anteil über demselben Strike nach **fest 25
-Handelstagen** und eine Schwankungsbreite aus zusammenhängenden Blöcken von 25
-Handelstagen. Einzelne Trades sind keine
+Handelstagen** und eine Schwankungsbreite aus zusammenhängenden Blöcken von 25 Tagen,
+an denen es Trades gab. Einzelne Trades sind keine
 unabhängigen Beobachtungen, weil sich ihre Laufzeiten überlappen.
 
 ### 5. Nebenfragen — sie liefern Vermutungen, keine Entscheidungen
@@ -107,6 +118,11 @@ Diese Vergleiche stehen deshalb getrennt, ohne Urteil:
   Handelstage, eingeordnet in die eigenen letzten 252 Handelstage. Ab dem
   90. Perzentil gilt sie als außergewöhnlich hoch, bis zum 10. als
   außergewöhnlich ruhig.
+- **Trendkombination der Aktie:** Rücksetzer im Aufwärtstrend (unter dem
+  Durchschnitt der 40, über dem der 400 Kerzen) gegen Wende im Abwärtstrend
+  (umgekehrt).
+- **Marktbreite:** Anteil aller Aktien der Watchlist über ihrem
+  40-Kerzen-Durchschnitt am selben Tag. Hoch ab 60 %, ausverkauft unter 30 %.
 - **Blickformel:** eine Formel, die die Ja-/Nein-Urteile des Projektinhabers
   nachbildet. Ihre Gewichte stehen im Anhang und sind eingefroren.
 - **Auswahl:** die drei besten je Tag und die zwei besten je Woche, nach
@@ -116,7 +132,13 @@ Diese Vergleiche stehen deshalb getrennt, ohne Urteil:
   Verfahren.
 
 Der S&P 500 kommt als `SPY` über IBKR in den Bestand, ohne in die Watchlist
-aufgenommen zu werden. Fehlt er, bleiben seine Felder leer.
+aufgenommen zu werden. Fehlt er, bleiben seine Felder leer. Er
+wird über **sieben** Jahre geholt: Der 200-Tage-Durchschnitt und der
+Schwankungsrang brauchen bis zu 272 Handelstage Vorlauf, sonst fehlten beide
+ausgerechnet 2022.
+
+Für die Aktien selbst reicht der Bestand dafür nicht. Ihr langfristiger Trend
+beginnt etwa im Juni, ihr Schwankungsrang etwa im September 2022.
 
 ### 6. Datenweg
 

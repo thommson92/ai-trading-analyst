@@ -75,7 +75,7 @@ class GroupComparison:
     Gruppen vertreten sind."""
     band: tuple[float, float]
     """5- bis 95-Prozent-Bereich des Vorsprungs aus zusammenhaengenden
-    Bloecken von Handelstagen."""
+    Bloecken von 25 Tagen mit Trades."""
 
     @property
     def lead(self) -> float:
@@ -128,7 +128,8 @@ def judge(comparison: GroupComparison) -> Verdict:
             continue
         jahre[jahr] = (a, b)
     return Verdict(
-        lead_reached=comparison.lead >= REQUIRED_LEAD,
+        # Gerundet: 0,83 minus 0,80 liegt als Gleitkommazahl knapp unter 0,03.
+        lead_reached=round(comparison.lead, 9) >= REQUIRED_LEAD,
         years_won=tuple(j for j, (a, b) in jahre.items() if a.above_strike > b.above_strike),
         worst_year_held=bool(jahre)
         and min(a.mean_return for a, _ in jahre.values())
