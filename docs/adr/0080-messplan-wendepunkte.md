@@ -212,6 +212,42 @@ der Messung nicht nachgezogen; geänderte Schwellen brauchen neue Daten.
 - Eine Rezession lässt sich mit diesem Bestand nicht prüfen: Die letzte von der
   NBER datierte liegt im Frühjahr 2020, vor seinem Beginn.
 
+## Ergebnis der Messung vom 2027-01-01
+
+Gerechnet mit Stand `26d5a3f` auf dem Export vom selben Tag: 189 Aktien, 206.365
+simulierte Verkäufe mit Verfall vor dem 01.04.2026, Einstiege ab dem 30.09.2021
+an 1.107 Handelstagen, 53 Verfallstermine. Ausgeschlossen ist APH, nicht
+auswertbar waren KHC und TRV (lückenhafte Reihen). Der VIX fehlte noch.
+
+| | Gruppe A | Gruppe B | Vorsprung | Schwankungsbreite | Ergebnis |
+|---|---:|---:|---:|---:|---|
+| H1 starker Rückgang | 77,7 % / +0,77 % | 73,5 % / +0,09 % | +4,2 | +1,7 bis +6,7 | **bestanden** |
+| H2 drei bis fünf Punkte | 76,1 % / +0,53 % | 72,6 % / +0,04 % | +3,5 | −0,0 bis +7,0 | **bestanden** |
+| H3 Kaufsignale zusätzlich | 76,8 % / +0,58 % | 77,7 % / +0,69 % | −0,9 | −3,1 bis +1,4 | **nicht bestanden** |
+
+Angegeben sind der Anteil über dem Strike und der mittlere Ertrag auf das
+gebundene Kapital. Mit den Aufschlägen 1,00 und 1,30 fallen alle drei Ergebnisse
+gleich aus; H1 und H2 gelten damit als belastbar im Sinne von Abschnitt 4.
+
+Einordnung:
+
+- **H2 hat knapp bestanden.** In den Jahren 2024 (+0,3) und 2025 (+0,8) war der
+  Vorsprung fast null, getragen haben ihn 2022 und 2023. Die Schwankungsbreite
+  beginnt bei null.
+- **Mehr Punkte sind nicht besser.** Mit drei Punkten hielten 77,9 %, mit vier
+  76,1 %, mit fünf 73,4 %. Belegt ist die Schwelle, keine Rangfolge.
+- **Die Kandidatenregel allein schlägt nicht irgendeine Aktie:** 73,5 % der
+  Kandidaten gegen 74,9 % aller Aktien an allen Tagen.
+- **Die Verluste bleiben.** Auch mit drei bis fünf Punkten endete etwa jeder
+  vierte Trade unter dem Strike, im Mittel stand ein Gewinn von 2,0 % einem
+  Verlust von 5,9 % gegenüber. An sechs von 53 Verfallsterminen hielt weniger als
+  die Hälfte.
+
+Die Nebenfragen bestätigen die Vermutungen aus den acht Monaten überwiegend
+**nicht**: Marktbreite ab 60 % (73,9 gegen 73,2 %), Trendkombination (75,2 gegen
+74,6 %) und eine außergewöhnlich hohe Schwankung der Aktie (78,8 gegen 74,7 %,
+2022 aber 66 gegen 78 %) zeigen keinen über die Jahre stabilen Unterschied.
+
 ## Anhang: Blickformel
 
 Logistische Regression auf 341 Urteile (Ja oder Nein, ohne „unsicher“ und ohne

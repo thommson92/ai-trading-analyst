@@ -17,6 +17,33 @@
    unseren Kursen lässt sie sich nicht prüfen.
 4. Erst messen, dann anzeigen, dann erst eine Regel daraus machen.
 
+## Was die Messung über viereinhalb Jahre ergab
+
+Stand 2027-01-01, nur Kandidaten, Verfall vor dem 01.04.2026, ohne VIX. Je Jahr
+steht links der Anteil über dem Strike in der genannten Lage, rechts der Anteil
+in der Gegenlage.
+
+| Lage | gesamt | 2022 | 2023 | 2024 | 2025 |
+|---|---:|---:|---:|---:|---:|
+| Marktbreite ab 60 % | 74 / 73 | 75 / 68 | 78 / 78 | 71 / 82 | 75 / 73 |
+| S&P 500 über 50-Tage-Schnitt | 72 / 77 | 61 / 75 | 76 / 83 | 75 / 89 | 74 / 73 |
+| S&P 500 über 200-Tage-Schnitt | 73 / 75 | 60 / 72 | 77 / 90 | – | 73 / 78 |
+| Schwankung des S&P 500 in den oberen 10 % | 70 / 74 | 65 / 74 | – | 90 / 75 | 76 / 73 |
+| Aktie unter 50-Tage-Schnitt | 76 / 72 | 73 / 66 | 81 / 76 | 80 / 75 | 73 / 74 |
+| Schwankung der Aktie in den oberen 10 % | 79 / 75 | 66 / 78 | 95 / 78 | 82 / 76 | 87 / 71 |
+| Schwankung der Aktie in den unteren 10 % | 72 / 76 | 76 / 75 | 76 / 80 | 68 / 78 | 67 / 74 |
+| Rücksetzer statt Wende | 75 / 75 | 66 / 73 | 81 / 81 | 78 / 76 | 73 / 73 |
+
+- **Die Marktbreite ist kein verlässliches Signal.** Die Vermutung aus den acht
+  Monaten hat sich nicht bestätigt, das Vorzeichen wechselt von Jahr zu Jahr.
+- **Ein Filter „nur im Aufwärtstrend“ hätte eher geschadet**, auch 2022. Der
+  Unterschied liegt aber innerhalb der Schwankungsbreite.
+- **Hohe Schwankung der Aktie war in drei von vier Jahren besser, 2022 deutlich
+  schlechter.** Im Bärenmarkt war sie also ein Warnsignal, sonst nicht.
+- **Ungewöhnlich ruhige Aktien** waren in drei von vier Jahren schlechter.
+
+Die folgenden Abschnitte sind der Stand **vor** der Messung.
+
 ## Was die letzten acht Monate zeigen
 
 Simulierte Put-Verkäufe auf alle Aktien der Watchlist an jedem Handelstag,
