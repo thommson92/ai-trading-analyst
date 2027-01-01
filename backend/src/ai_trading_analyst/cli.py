@@ -131,6 +131,7 @@ from ai_trading_analyst.domain.backtesting import (
     BacktestParameters,
     OptionsBacktestScope,
 )
+from ai_trading_analyst.domain.backtesting.market_context import VolatilityIndex
 from ai_trading_analyst.domain.backtesting.options_metrics import (
     SIGNAL_BUCHSTABEN,
     OptionsBacktestResult,
@@ -199,7 +200,9 @@ from ai_trading_analyst.infrastructure.anthropic.technical_interpreter import re
 from ai_trading_analyst.infrastructure.bar_files import (
     BAR_FILE_HEADER,
     BAR_FILE_SUFFIX,
+    BarFileError,
     BarFileSource,
+    read_vix_file,
 )
 from ai_trading_analyst.infrastructure.ibkr import (
     ContractSpec,
@@ -2282,6 +2285,12 @@ def command_measure_puts(args: argparse.Namespace) -> int:
         # Ein Tippfehler liesse die beschaedigte Reihe still mitlaufen.
         print(f"--exclude ohne Datei: {', '.join(sorted(unbekannt))}", file=sys.stderr)
         return 2
+    try:
+        vix = read_vix_file(args.bars)
+    except BarFileError as error:
+        # Sofort statt nach zehn Minuten Rechnung ohne die VIX-Fragen.
+        print(error, file=sys.stderr)
+        return 2
 
     market_data = config.market_data.model_copy(update={"provider": "ibkr"})
     config = config.model_copy(update={"market_data": market_data})
@@ -2305,6 +2314,7 @@ def command_measure_puts(args: argparse.Namespace) -> int:
             execution_haircut=args.execution_haircut,
         ),
         exchange_timezone=ZoneInfo(config.market.timezone),
+        vix=VolatilityIndex(vix) if vix is not None else None,
     ).execute(
         excluded=ausgeschlossen,
         on_progress=lambda symbol, anzahl: print(

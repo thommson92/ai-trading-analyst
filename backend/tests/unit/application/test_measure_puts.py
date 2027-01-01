@@ -26,6 +26,7 @@ from ai_trading_analyst.domain.backtesting import (
     find_historical_decisions,
     group_into_episodes,
 )
+from ai_trading_analyst.domain.backtesting.market_context import VolatilityIndex
 from ai_trading_analyst.domain.backtesting.options_trade import (
     OptionsBacktestParameters,
     simulate_put_sale,
@@ -199,6 +200,22 @@ def test_der_markt_laesst_sich_ausschliessen_und_wird_auf_spruenge_geprueft(
     assert ohne.excluded == (MARKET_SYMBOL,)
     assert not ohne.market_available
     assert [s.symbol for s in mit_sprung.jumps] == [MARKET_SYMBOL]
+
+
+def test_der_vix_stammt_vom_handelstag_vor_dem_einstieg(reihe: CandleSeries) -> None:
+    """Look-ahead-Verbot: Der Schlussstand vom Einstiegstag steht erst fest,
+    wenn laengst entschieden ist. Montags zaehlt der Freitag."""
+    tage = sorted({kerze.timestamp.date() for kerze in reihe.candles})
+    staende = {tag: float(nummer) for nummer, tag in enumerate(tage)}
+    ergebnis = MeasurePutsUseCase(
+        Anbieter({"AAA": reihe}), REGEL, OPTIONEN, NEW_YORK, VolatilityIndex(staende)
+    ).execute()
+
+    assert ergebnis.vix_available
+    assert {b.trade.entry_date.weekday() for b in ergebnis.observations} == set(range(5))
+    for b in ergebnis.observations:
+        assert b.vix is not None
+        assert b.vix.level == staende[b.trade.entry_date] - 1
 
 
 def test_nur_die_annahmen_des_messplans_entscheiden(reihe: CandleSeries) -> None:

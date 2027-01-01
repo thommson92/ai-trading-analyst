@@ -8,7 +8,7 @@ verkuerzte Handelstage, denn der Marktdatenanbieter dahinter ist derselbe.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from ai_trading_analyst.domain.analysis import ContractSpec, MarketDataProviderError
@@ -16,6 +16,8 @@ from ai_trading_analyst.domain.screening import IntradayBar
 
 BAR_FILE_HEADER = "start,open,high,low,close,volume"
 BAR_FILE_SUFFIX = ".bars.csv"
+VIX_FILE_NAME = "VIX.daily.csv"
+_VIX_FILE_HEADER = "date,close"
 
 
 class BarFileError(ValueError):
@@ -41,6 +43,24 @@ def _bar(path: Path, nummer: int, zeile: str) -> IntradayBar:
     if zeitpunkt.tzinfo is None:
         raise BarFileError(f"{path.name}, Zeile {nummer}: naiver Zeitstempel {start!r}")
     return IntradayBar(zeitpunkt, *kurse)
+
+
+def read_vix_file(directory: Path) -> dict[date, float] | None:
+    """Die Tagesschluesse aus ``scripts/vix_export.py``, ``None`` ohne Datei."""
+    path = directory / VIX_FILE_NAME
+    if not path.exists():
+        return None
+    zeilen = path.read_text(encoding="utf-8").splitlines()
+    if not zeilen or zeilen[0] != _VIX_FILE_HEADER:
+        raise BarFileError(f"{path.name} hat keine erkennbare Kopfzeile")
+    schluesse: dict[date, float] = {}
+    for nummer, zeile in enumerate(zeilen[1:], start=2):
+        try:
+            tag, schluss = zeile.split(",")
+            schluesse[date.fromisoformat(tag)] = float(schluss)
+        except ValueError as error:
+            raise BarFileError(f"{path.name}, Zeile {nummer}: {error}") from error
+    return schluesse
 
 
 class BarFileSource:

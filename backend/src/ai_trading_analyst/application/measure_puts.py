@@ -35,6 +35,8 @@ from ai_trading_analyst.domain.backtesting.market_context import (
     TREND_LENGTHS,
     ContextSeries,
     MarketContext,
+    VolatilityIndex,
+    VolatilityIndexReading,
 )
 from ai_trading_analyst.domain.backtesting.options_trade import (
     OptionsBacktestParameters,
@@ -69,6 +71,7 @@ EXCEPTIONAL = 0.90
 QUIET = 0.10
 HOT_MARKET = 0.60
 SOLD_OUT_MARKET = 0.30
+HIGH_VIX = 20.0
 PER_DAY = 3
 PER_WEEK = 2
 
@@ -93,6 +96,8 @@ class PutObservation:
     und dessen Kurs praegt sie gemeinsam."""
     stock: MarketContext
     market: MarketContext
+    vix: VolatilityIndexReading | None
+    """Schlussstand des letzten Handelstags vor dem Einstieg."""
 
     @property
     def many_points(self) -> bool | None:
@@ -162,6 +167,7 @@ class PutMeasurement:
     """Entscheidungspunkte ohne simulierten Trade: kein Verfall im Fenster, zu
     wenig Historie, oder die Reihe endet deutlich vor dem Verfall."""
     market_available: bool
+    vix_available: bool
     jumps: tuple[PriceJump, ...]
 
     @property
@@ -176,11 +182,13 @@ class MeasurePutsUseCase:
         rule: CandidateRuleParameters,
         options_params: OptionsBacktestParameters,
         exchange_timezone: ZoneInfo,
+        vix: VolatilityIndex | None = None,
     ) -> None:
         self._provider = provider
         self._rule = rule
         self._options = options_params
         self._zeitzone = exchange_timezone
+        self._vix = vix
 
     def execute(
         self,
@@ -229,6 +237,7 @@ class MeasurePutsUseCase:
             failed=fehler,
             without_trade=ohne_trade,
             market_available=markt is not None,
+            vix_available=self._vix is not None,
             jumps=tuple(spruenge),
         )
 
@@ -264,9 +273,18 @@ class MeasurePutsUseCase:
                     above_strike_after_fixed_term=_above_after_fixed_term(series, index, trade),
                     stock=eigener_kontext.at(index),
                     market=markt.at_candle_of(series, index) if markt else NO_CONTEXT,
+                    vix=self._vix_before(series, index),
                 )
             )
         return beobachtungen, ohne_trade
+
+    def _vix_before(self, series: CandleSeries, index: int) -> VolatilityIndexReading | None:
+        """Entschieden wird an der ersten Tageskerze. Die Kerze davor gehoert
+        also zum letzten Handelstag, und dessen Schlussstand war bekannt."""
+        if self._vix is None:
+            return None
+        vortag = series.candle(index - 1).timestamp.astimezone(self._zeitzone).date()
+        return self._vix.on(vortag)
 
     def _simulate(self, series: CandleSeries, index: int) -> OptionTrade | None:
         """Der Put-Verkauf auf dem Ausschnitt, den er braucht.
@@ -425,6 +443,8 @@ def _metrics(label: str, beobachtungen: Sequence[PutObservation]) -> NamedMetric
 
 type _Kontext = Callable[[PutObservation], MarketContext]
 
+_SCHWANKUNGSGRENZEN = (("aussergewoehnlich hoch", EXCEPTIONAL), ("nicht zu ruhig", QUIET))
+
 
 def _side_questions(
     kandidaten: Sequence[PutObservation], breite: Mapping[date, float]
@@ -471,9 +491,37 @@ def _side_questions(
                 kandidaten,
                 _schwankung_ab(kontext, grenze),
             )
-            for art, grenze in (("aussergewoehnlich hoch", EXCEPTIONAL), ("nicht zu ruhig", QUIET))
+            for art, grenze in _SCHWANKUNGSGRENZEN
         )
+    fragen.extend(
+        _compare(
+            f"VIX: {art}",
+            f"ab {grenze:.0%}-Rang",
+            "darunter",
+            kandidaten,
+            _vix_rang_ab(grenze),
+        )
+        for art, grenze in _SCHWANKUNGSGRENZEN
+    )
+    fragen.append(
+        _compare(
+            "VIX: Stand",
+            f"ab {HIGH_VIX:.0f}",
+            "darunter",
+            kandidaten,
+            lambda b: None if b.vix is None else b.vix.level >= HIGH_VIX,
+        )
+    )
     return fragen
+
+
+def _vix_rang_ab(grenze: float) -> Callable[[PutObservation], bool | None]:
+    def zuordnung(beobachtung: PutObservation) -> bool | None:
+        if beobachtung.vix is None or beobachtung.vix.percentile is None:
+            return None
+        return beobachtung.vix.percentile >= grenze
+
+    return zuordnung
 
 
 def _ueber_durchschnitt(

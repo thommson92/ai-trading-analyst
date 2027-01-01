@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from ai_trading_analyst.domain.backtesting.market_context import (
     NO_CONTEXT,
     ContextSeries,
+    VolatilityIndex,
 )
 from ai_trading_analyst.domain.screening import Candle, CandleSeries, IndicatorValues
 
@@ -95,3 +96,35 @@ class TestAndereReihe:
 
         assert markt.at_candle_of(reihe([50.0] * 60), 50) == NO_CONTEXT
         assert markt.at_candle_of(reihe([50.0] * 70), 65) == NO_CONTEXT
+
+
+class TestVix:
+    BEGINN = date(2023, 1, 2)
+
+    def _index(self, staende: list[float]) -> VolatilityIndex:
+        tage = {self.BEGINN + timedelta(days=i): wert for i, wert in enumerate(staende)}
+        # Rueckwaerts uebergeben: Die Reihenfolge der Datei darf nichts aendern.
+        return VolatilityIndex(dict(reversed(tage.items())))
+
+    def test_rang_zaehlt_nur_die_252_tage_davor(self) -> None:
+        """Ein Ausreisser am Anfang faellt am 253. Tag aus dem Fenster."""
+        index = self._index([90.0, *[10.0] * 189, *[30.0] * 63, 20.0, 20.0])
+
+        vorletzter = index.on(self.BEGINN + timedelta(days=253))
+        letzter = index.on(self.BEGINN + timedelta(days=254))
+
+        assert vorletzter is not None and letzter is not None
+        assert vorletzter.level == 20.0
+        assert vorletzter.percentile == 189 / 252
+        assert letzter.percentile == 188 / 252
+
+    def test_ohne_volles_vergleichsjahr_gibt_es_nur_den_stand(self) -> None:
+        stand = self._index([15.0] * 252).on(self.BEGINN + timedelta(days=251))
+
+        assert stand is not None
+        assert stand.level == 15.0 and stand.percentile is None
+
+    def test_ein_fehlender_tag_bekommt_keinen_nachbarwert(self) -> None:
+        index = VolatilityIndex({date(2023, 1, 2): 15.0, date(2023, 1, 4): 16.0})
+
+        assert index.on(date(2023, 1, 3)) is None

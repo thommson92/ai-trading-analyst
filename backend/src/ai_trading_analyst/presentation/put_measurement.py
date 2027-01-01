@@ -64,7 +64,8 @@ def _grundlage(messung: PutMeasurement) -> list[str]:
         f"Einstiege vom {min(einstiege):%d.%m.%Y} bis {max(einstiege):%d.%m.%Y}",
         f"Entscheidungspunkte ohne simulierten Trade: {messung.without_trade}",
         f"Ausgeschlossen: {', '.join(messung.excluded) or 'keine'}",
-        f"S&P 500 (SPY): {'vorhanden' if messung.market_available else 'FEHLT, Felder leer'}",
+        f"S&P 500 (SPY): {_vorhanden(messung.market_available)}",
+        f"VIX: {_vorhanden(messung.vix_available)}",
     ]
     zeilen.extend(
         f"Nicht auswertbar: {symbol} -- {grund}" for symbol, grund in messung.failed.items()
@@ -76,6 +77,10 @@ def _grundlage(messung: PutMeasurement) -> list[str]:
             for s in messung.jumps
         )
     return zeilen
+
+
+def _vorhanden(wert: bool) -> str:
+    return "vorhanden" if wert else "FEHLT, Felder leer"
 
 
 def _hauptfragen(bericht: PeriodReport, messung: PutMeasurement | None) -> list[str]:
@@ -200,6 +205,7 @@ _SPALTEN = (
     "rsi_tief", "rueckgang_atr", "rsi_vorsprung", "platz_atr", "effizienz", "blick",
     *(f"aktie_trend_{laenge}" for laenge in TREND_LENGTHS), "aktie_vola_rang",
     *(f"markt_trend_{laenge}" for laenge in TREND_LENGTHS), "markt_vola_rang",
+    "vix", "vix_rang",
 )
 
 
@@ -240,6 +246,7 @@ def _zeile(b: PutObservation) -> list[object]:
         *(_wahrheit(wert) for wert in b.stock.above_average), _rang(b.stock.volatility_percentile),
         *(_wahrheit(wert) for wert in b.market.above_average),
         _rang(b.market.volatility_percentile),
+        *((None, None) if b.vix is None else (b.vix.level, _rang(b.vix.percentile))),
     ]
 
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -14,6 +14,7 @@ from ai_trading_analyst.infrastructure.bar_files import (
     BarFileError,
     BarFileSource,
     read_bar_file,
+    read_vix_file,
 )
 
 ZEILE = "2026-01-05T14:30:00+00:00,1.0000,2.0000,0.5000,1.5000,100"
@@ -65,3 +66,34 @@ def test_eine_kaputte_datei_kostet_nur_diese_aktie(tmp_path: Path) -> None:
 
     with pytest.raises(MarketDataProviderError, match=r"aapl\.bars\.csv"):
         BarFileSource(tmp_path).fetch_intraday_bars(ContractSpec("AAPL"))
+
+
+def test_vix_wird_je_tag_gelesen_und_ist_keine_aktie(tmp_path: Path) -> None:
+    (tmp_path / "VIX.daily.csv").write_text(
+        "date,close\n2026-01-05,14.50\n2026-01-06,15.25\n", encoding="utf-8"
+    )
+
+    assert read_vix_file(tmp_path) == {date(2026, 1, 5): 14.5, date(2026, 1, 6): 15.25}
+    assert BarFileSource(tmp_path).contracts() == ()
+
+
+def test_ohne_vix_datei_gibt_es_keinen_ersatz(tmp_path: Path) -> None:
+    assert read_vix_file(tmp_path) is None
+
+
+@pytest.mark.parametrize(
+    ("inhalt", "meldung"),
+    [
+        pytest.param("", "Kopfzeile", id="leer"),
+        pytest.param("DATE,OPEN,HIGH,LOW,CLOSE\n", "Kopfzeile", id="fremdes Format"),
+        pytest.param("date,close\n2026-01-05,14.5\n2026-01", "Zeile 3", id="abgeschnitten"),
+        pytest.param("date,close\n01/05/2026,14.5\n", "Zeile 2", id="anderes Datum"),
+    ],
+)
+def test_eine_unlesbare_vix_datei_nennt_die_stelle(
+    tmp_path: Path, inhalt: str, meldung: str
+) -> None:
+    (tmp_path / "VIX.daily.csv").write_text(inhalt, encoding="utf-8")
+
+    with pytest.raises(BarFileError, match=meldung):
+        read_vix_file(tmp_path)

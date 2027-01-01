@@ -17,7 +17,11 @@ from ai_trading_analyst.application.measure_puts import (
     evaluate,
     market_breadth,
 )
-from ai_trading_analyst.domain.backtesting.market_context import NO_CONTEXT, MarketContext
+from ai_trading_analyst.domain.backtesting.market_context import (
+    NO_CONTEXT,
+    MarketContext,
+    VolatilityIndexReading,
+)
 from ai_trading_analyst.domain.backtesting.options_trade import OptionTrade, TradeOutcome
 from ai_trading_analyst.domain.backtesting.turning_points import TurningPoints
 
@@ -48,6 +52,7 @@ def beobachtung(
     blick: float | None = 0.0,
     aktie: MarketContext = NO_CONTEXT,
     markt: MarketContext = NO_CONTEXT,
+    vix: VolatilityIndexReading | None = None,
 ) -> PutObservation:
     trade = OptionTrade(
         entry_index=0,
@@ -77,6 +82,7 @@ def beobachtung(
         above_strike_after_fixed_term=None,
         stock=aktie,
         market=markt,
+        vix=vix,
     )
 
 
@@ -220,6 +226,28 @@ class TestNebenfragen:
         )
 
         assert groessen(fragen["Aktie: Trendkombination"]) == (1, 2)
+
+    def test_vix_nach_rang_und_nach_stand(self) -> None:
+        """Hoher Stand und hoher Rang fallen auseinander, wenn der VIX lange
+        hoch war -- deshalb gibt es beide Fragen."""
+        lagen = {
+            VolatilityIndexReading(20.0, 0.05): 1,
+            VolatilityIndexReading(19.9, 0.90): 2,
+            VolatilityIndexReading(35.0, 0.50): 4,
+            VolatilityIndexReading(12.0, None): 8,
+            None: 16,
+        }
+        fragen = seite(
+            [
+                b
+                for lage, anzahl in lagen.items()
+                for b in [beobachtung(erster=True, vix=lage)] * anzahl
+            ]
+        )
+
+        assert groessen(fragen["VIX: aussergewoehnlich hoch"]) == (2, 1 + 4)
+        assert groessen(fragen["VIX: nicht zu ruhig"]) == (2 + 4, 1)
+        assert groessen(fragen["VIX: Stand"]) == (1 + 4, 2 + 8)
 
     def test_die_marktbreite_zaehlt_alle_aktien_nicht_nur_kandidaten(self) -> None:
         def aktie(darueber: bool, tag: date, erster: bool = False) -> PutObservation:

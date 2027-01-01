@@ -35,6 +35,7 @@ def messung() -> PutMeasurement:
         failed={"XYZ": "lueckenhaft"},
         without_trade=7,
         market_available=False,
+        vix_available=True,
         jumps=(PriceJump("AAA", NEU, 100.0, 50.0),),
     )
 
@@ -45,7 +46,7 @@ def test_der_kopf_nennt_annahmen_versionen_und_ausfaelle(messung: PutMeasurement
     for angabe in (
         "g1-pruefvorlage-", "optionsbacktest-v", "aufschlag 1.15", "MODELLIERT",
         "05.03.2022 bis 13.04.2025", "Ausgeschlossen: APH", "XYZ -- lueckenhaft",
-        "FEHLT", "05.03.2024  100.00 -> 50.00",
+        "S&P 500 (SPY): FEHLT", "VIX: vorhanden", "05.03.2024  100.00 -> 50.00",
     ):
         assert angabe in kopf
 
@@ -79,6 +80,7 @@ def test_unbekanntes_bleibt_in_der_datei_leer(messung: PutMeasurement, tmp_path:
 
     with ziel.open(encoding="utf-8", newline="") as datei:
         ohne, mit = csv.DictReader(datei)
-    assert ohne["punkte"] == ohne["blick"] == ohne["markt_trend_40"] == ""
+    for spalte in ("punkte", "blick", "markt_trend_40", "vix", "vix_rang"):
+        assert ohne[spalte] == ""
     assert mit["punkte"] == "2" and mit["blick"] == "0.0"
     assert mit["aufschlag"] == "1.15" and mit["ueber_strike"] == "1"

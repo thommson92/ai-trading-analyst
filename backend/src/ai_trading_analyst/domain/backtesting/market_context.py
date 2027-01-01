@@ -1,13 +1,14 @@
 """Trend und Schwankung an einem Entscheidungspunkt (ADR 0080, Nebenfragen).
 
 Dieselben Groessen fuer die einzelne Aktie und fuer den S&P 500 -- deshalb
-rechnet hier alles auf Kursreihen und nichts kennt ein Symbol.
+rechnet ``ContextSeries`` auf Kursreihen und kennt kein Symbol. Der VIX steht
+daneben: Er ist selbst schon eine Schwankung und wird nur eingeordnet.
 """
 
 from __future__ import annotations
 
 from bisect import bisect_left
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from itertools import accumulate
@@ -94,14 +95,42 @@ def _perzentile_je_tag(
         realized_volatility(kurse[i - _VOLA_TAGE : i + 1]) if i >= _VOLA_TAGE else None
         for i in range(len(kurse))
     ]
+    return [tag for tag, _ in schluesse], _rang_im_vorjahr(volatilitaeten)
+
+
+def _rang_im_vorjahr(werte: Sequence[float | None]) -> list[float | None]:
+    """Je Wert der Anteil der 252 Werte davor, die niedriger waren."""
     perzentile: list[float | None] = []
-    for i, heute in enumerate(volatilitaeten):
-        fenster = [
-            wert for wert in volatilitaeten[max(0, i - _VERGLEICH_TAGE) : i] if wert is not None
-        ]
+    for i, heute in enumerate(werte):
+        fenster = [wert for wert in werte[max(0, i - _VERGLEICH_TAGE) : i] if wert is not None]
         if heute is None or len(fenster) < _VERGLEICH_TAGE:
             perzentile.append(None)
             continue
         fenster.sort()
         perzentile.append(bisect_left(fenster, heute) / len(fenster))
-    return [tag for tag, _ in schluesse], perzentile
+    return perzentile
+
+
+@dataclass(frozen=True, slots=True)
+class VolatilityIndexReading:
+    """Schlussstand des VIX an einem Tag."""
+
+    level: float
+    percentile: float | None
+    """Anteil der 252 Handelstage davor mit niedrigerem Stand, 0 bis 1."""
+
+
+class VolatilityIndex:
+    """Die Tagesschluesse des VIX, abrufbar je Tag."""
+
+    def __init__(self, closes: Mapping[date, float]) -> None:
+        tage = sorted(closes)
+        raenge = _rang_im_vorjahr([closes[tag] for tag in tage])
+        self._staende = {
+            tag: VolatilityIndexReading(closes[tag], rang)
+            for tag, rang in zip(tage, raenge, strict=True)
+        }
+
+    def on(self, day: date) -> VolatilityIndexReading | None:
+        """Nur der Stand dieses Tages. Fehlt er, ist er unbekannt."""
+        return self._staende.get(day)
