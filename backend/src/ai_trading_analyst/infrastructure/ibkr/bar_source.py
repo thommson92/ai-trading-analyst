@@ -88,12 +88,17 @@ def _ensure_event_loop_exists() -> None:
 def _silence_account_logging() -> None:
     """Haelt die Protokollierung von ``ib_async`` auf Warnungen und Fehler.
 
-    Beim Verbindungsaufbau synchronisiert ``ib_async.IB`` Konto- und
-    Positionsdaten und protokolliert sie auf INFO-Ebene im Klartext -- im
-    Spike ein echter Sicherheitsfund (REPORT.md, Frage 1, "Sicherheitsfund").
-    Dieses Projekt braucht keine einzige dieser Angaben: Es liest Kurse.
+    Beim Verbindungsaufbau fragt ``ib_async.IB`` Positionen ab und
+    protokolliert sie samt Kontonummer auf INFO-Ebene im Klartext -- im Spike
+    ein echter Sicherheitsfund (REPORT.md, Frage 1, "Sicherheitsfund"). Das
+    laesst sich in Version 1.0.3 nicht abschalten, nur nicht protokollieren.
     Warnungen und Fehler bleiben sichtbar, damit ein Problem an der
     Schnittstelle nicht stillschweigend verschwindet.
+
+    **Allein genuegt das nicht.** Bleibt die Antwort auf die Kontostaende aus,
+    steht die Kontonummer in einer Meldung auf ERROR-Ebene. Kontostaende und
+    Ausfuehrungen fragt ``_connection`` deshalb gar nicht erst ab
+    (``fetchFields``).
     """
     logging.getLogger("ib_async").setLevel(logging.WARNING)
 
@@ -899,7 +904,7 @@ class IbAsyncBarSource:
         # noch ein Anwendungsstart ohne IBKR-Betrieb ausloesen soll.
         _ensure_event_loop_exists()
         _silence_account_logging()
-        from ib_async import IB
+        from ib_async import IB, StartupFetchNONE
 
         # ib_async.IB.__init__ ist selbst unannotiert -- die Ausnahme bleibt
         # auf diese eine Zeile begrenzt.
@@ -917,6 +922,11 @@ class IbAsyncBarSource:
                 # ERROR-Zeilen. Gebraucht werden die Orders hier nirgends --
                 # dieses Modul liest nur Kurse.
                 readonly=True,
+                # Der Lesemodus laesst nur die Orders weg. Ohne diese Angabe
+                # fragt ib_async weiterhin Kontostaende und Ausfuehrungen ab,
+                # und bleibt die Antwort aus, steht die Kontonummer in einer
+                # ERROR-Zeile (siehe ``_silence_account_logging``).
+                fetchFields=StartupFetchNONE,
             )
         except Exception as error:  # Systemgrenze: TWS nicht erreichbar
             raise IbkrBarSourceError(

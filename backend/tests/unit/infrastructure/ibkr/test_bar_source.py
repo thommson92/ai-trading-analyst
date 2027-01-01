@@ -433,13 +433,15 @@ class TestFensterAbruf:
 
 
 class TestLesemodus:
-    """Die Verbindung meldet sich im Lesemodus an (ADR 0079).
+    """Die Verbindung meldet sich im Lesemodus an (ADR 0079) und ohne Kontoabruf.
 
     Das ist die eine Ausnahme vom Modulkopf: Geprueft wird nicht, wie
     ``ib_async`` eine Verbindung aufbaut, sondern nur, was dieses Programm
     dabei **verlangt**. Ohne ``readonly=True`` fragt die Bibliothek beim
     Aufbau Orders ab; bei eingeschaltetem "Read-Only API" lehnt die TWS das
     ab, und jeder Aufbau wartet bis zum Timeout und protokolliert Fehler.
+    Ohne ``StartupFetchNONE`` fragt sie Kontostaende ab; bleibt die Antwort
+    aus, steht die Kontonummer in einer ERROR-Zeile.
     """
 
     def test_die_verbindung_wird_lesend_aufgebaut(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -458,4 +460,5 @@ class TestLesemodus:
 
         (aufruf,) = aufrufe
         assert aufruf["readonly"] is True
+        assert aufruf["fetchFields"] == ib_async.StartupFetchNONE
         assert aufruf["clientId"] == UNBESETZTER_PORT.client_id
