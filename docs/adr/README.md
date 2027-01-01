@@ -21,8 +21,8 @@ for z in $(git branch -r --format='%(refname:short)' | grep -v HEAD); do
 done | sed 's|.*/||' | grep -oE '^[0-9]{4}' | sort -u | tail -3
 ```
 
-Stand 2026-12-28: hoechste vergebene Nummer **0080**, reserviert bis **0077**,
-naechste freie **0081**. 0070 und 0071 kamen aus `feature/betrieb-sicherung`
+Stand 2027-01-01: hoechste vergebene Nummer **0081**, reserviert bis **0077**,
+naechste freie **0082**. 0070 und 0071 kamen aus `feature/betrieb-sicherung`
 nach -- genau der Fall, den dieser Abschnitt beschreibt; 0075 bis 0077 stehen
 unten in der Tabelle als Reservierung.
 
@@ -110,8 +110,8 @@ entsteht ein neues ADR, das das alte ausdruecklich abloest.
 | [0051](0051-research-im-dauerbetrieb-abgeschaltet.md) | Research Agent im Dauerbetrieb abgeschaltet — Provider-Wert `none` | Angenommen (Kostenentscheidung; löst nichts an ADR 0021/0023 ab — die Einzelprobe bleibt der Weg) |
 | [0052](0052-dashboard-als-statischer-export.md) | Dashboard als statischer Export, ausgeliefert von der API | Angenommen (beantwortet die von ADR 0036 an den Dashboard-Sprint vertagte Container-Frage: weiterhin kein Container, kein Reverse Proxy; **Nachtrag vom 2026-09-18** zu Punkt 2 — Node ist seit dem Upload aus dem Exportschritt auch Auslieferungswerkzeug und laeuft im Tageslauf mit, wie in ADR 0060 angekuendigt) |
 | [0053](0053-lese-api-kein-lauf-ueber-http.md) | Die Web-API ist lesend — kein Analyselauf über HTTP | Angenommen (entscheidet den MVP-Zuschnitt gegen Doc 10 §6.14; `POST /analysis-runs` entfällt, weil er auf dem Server einen Fixture-Lauf speichern würde) |
-| [0054](0054-wiederholsperre-im-tageslauf.md) | Wiederholsperre im Tageslauf — sieben Tage je voll analysiertem Symbol | Angenommen (jeder Kandidaten-Treffer sperrt, auch WATCH; Ausschluss in der Application-Schicht, Bars laufen weiter) |
-| [0055](0055-put-vorschlag-und-signalzahl-in-der-ergebnismeldung.md) | Put-Vorschlag und Signalzahl in der Ergebnismeldung | Angenommen (Blockformat mit Leerzeilen; löst ADR 0040 beim Signaltypen-Punkt und ADR 0047 bei „keine Rohdaten" ab) |
+| [0054](0054-wiederholsperre-im-tageslauf.md) | Wiederholsperre im Tageslauf — sieben Tage je voll analysiertem Symbol | Angenommen (jeder Kandidaten-Treffer sperrt, auch WATCH; Ausschluss in der Application-Schicht, Bars laufen weiter; für nicht gemeldete Kandidaten gelockert durch [0081](0081-meldung-ab-drei-wendepunkten.md)) |
+| [0055](0055-put-vorschlag-und-signalzahl-in-der-ergebnismeldung.md) | Put-Vorschlag und Signalzahl in der Ergebnismeldung | Angenommen (Blockformat mit Leerzeilen; löst ADR 0040 beim Signaltypen-Punkt und ADR 0047 bei „keine Rohdaten" ab; Punktzahl und Meldeschwelle durch [0081](0081-meldung-ab-drei-wendepunkten.md) ergänzt) |
 | [0056](0056-kaufsignale-und-zusatzkriterien.md) | Fünf Kriterien, drei müssen erfüllt sein — Signal B ohne Gap-up-Klausel | Angenommen (ersetzt die 2-aus-3-Regel und die Signal-B-Formel aus ADR 0010 sowie die Signal-Teilwerte aus ADR 0045; Cooldown-Aussage durch [0057](0057-torbedingungen-und-episoden.md) abgelöst) |
 | [0057](0057-torbedingungen-und-episoden.md) | Torbedingungen an der Entscheidungskerze, Episoden statt Cooldown | Angenommen (Frische und Schlusskurs über EMA 20 als Filter ohne neue Signaltypen; Ereignis-Verkettung ersetzt den Cooldown; ATR-Stärkefilter geprüft und verworfen) |
 | [0058](0058-optionsvorschlaege-im-rueckblick.md) | Optionsvorschläge im Rückblick — modelliert, gekennzeichnet, gemessen | Angenommen (elf Festlegungen; Rohnotierungen ab sofort speichern; Skew erst messen, Strukturvergleich zunächst nur live; keine Zinsannahme; eigene Tabelle und Version) |
@@ -137,6 +137,7 @@ entsteht ein neues ADR, das das alte ausdruecklich abloest.
 | [0078](0078-ruhezeiten-um-die-handelszeitpunkte.md) | Ruhezeiten um die Handelszeitpunkte | Vorgeschlagen; ausgesetzt durch ADR 0079 |
 | [0079](0079-tws-ohne-zweite-anwendung.md) | Die TWS ohne zweite Anwendung — Lesemodus und keine Ruhezeiten | Vorgeschlagen |
 | [0080](0080-messplan-wendepunkte.md) | Messplan Wende-Punkte — erst festlegen, dann auf neuen Daten messen | Angenommen |
+| [0081](0081-meldung-ab-drei-wendepunkten.md) | Gemeldet wird ab drei Wende-Punkten, gespeichert wird jeder Kandidat | Angenommen (ergänzt [0054](0054-wiederholsperre-im-tageslauf.md) und [0055](0055-put-vorschlag-und-signalzahl-in-der-ergebnismeldung.md)) |
 
 ## Offene Entscheidungen
 

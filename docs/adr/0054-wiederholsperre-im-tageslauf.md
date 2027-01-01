@@ -91,3 +91,11 @@ voll analysiert, wird sie im Tageslauf komplett ignoriert.
   `cli screen` nutzt den Use case nicht und bleibt unberührt.
 - Manuelle Läufe über den Use case zählen als volle Analyse und sperren
   ebenso — gewollt, sie kosten dasselbe.
+
+## Nachtrag vom 2027-01-01: Gelockert für nicht gemeldete Kandidaten
+
+[ADR 0081](0081-meldung-ab-drei-wendepunkten.md) meldet nur noch Kandidaten ab drei
+Wende-Punkten und lockert dafür die Punkte 1 und 2: Endete die jüngste volle
+Analyse **ohne** Meldung, werden Signale und Punkte des Symbols während der Sperre
+weiter geprüft. Nur wenn es jetzt die Schwelle erreicht, folgt eine neue volle
+Analyse. Für gemeldete Kandidaten gilt dieses ADR unverändert.

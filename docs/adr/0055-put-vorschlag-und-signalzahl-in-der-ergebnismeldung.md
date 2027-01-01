@@ -101,3 +101,10 @@ nachgezogen.
 - Wer nur die Meldung liest, sieht je Kandidat genau einen Vorschlag. Die
   Abwägung zwischen den bis zu drei Vorschlägen (Delta, Abstand zum Kurs,
   Abstand zur Unterstützung) bleibt Sache des Berichts.
+
+## Nachtrag vom 2027-01-01: Punktzahl und Meldeschwelle
+
+[ADR 0081](0081-meldung-ab-drei-wendepunkten.md) meldet nur noch Kandidaten ab drei
+Wende-Punkten, nennt die Punktzahl im Kopf jedes Blocks und die Zahl der nur
+gespeicherten Kandidaten vor den Blöcken. Die übrigen Festlegungen gelten
+unverändert.
