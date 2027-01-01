@@ -231,7 +231,7 @@ def _sperrgrund(stored: Sequence[IntradayBar], delivered: Sequence[IntradayBar])
     if vergleich.rebased:
         return (
             "Die gespeicherte Kursreihe stimmt nicht mehr mit IBKR ueberein "
-            f"({vergleich.describe_rebased_days()}). Vermutlich hat IBKR nach einem "
+            f"({vergleich.describe_rebasing()}). Vermutlich hat IBKR nach einem "
             "Split neu bereinigt. Nichts gespeichert; die Reihe mit 'refetch-bars' "
             "neu holen."
         )

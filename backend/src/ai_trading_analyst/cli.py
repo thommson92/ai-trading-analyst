@@ -914,13 +914,13 @@ def _print_verification(index: int, total: int, ergebnis: SymbolVerification) ->
     if ergebnis.comparison is None:
         print(f"{prefix} FEHLER      {ergebnis.error}", flush=True)
     elif ergebnis.rebased:
-        print(f"{prefix} ABWEICHUNG  {ergebnis.comparison.describe_rebased_days()}", flush=True)
+        print(f"{prefix} ABWEICHUNG  {ergebnis.comparison.describe_rebasing()}", flush=True)
     else:
         urteil = "UNGEPRUEFT" if ergebnis.unverifiable else "ok"
         seit = f" seit {ergebnis.since:%Y-%m-%d}" if ergebnis.since is not None else ""
         gekuerzt = ", Antwort gekuerzt" if ergebnis.truncated else ""
         einzelne = (
-            f", {len(ergebnis.comparison.deviations)} einzeln nachkorrigiert "
+            f", {len(ergebnis.comparison.deviations)} abweichende Schlusskurse "
             f"(hoechstens {ergebnis.comparison.largest_deviation:.4%})"
             if ergebnis.comparison.deviations
             else ""
@@ -981,12 +981,12 @@ def command_verify_bars(args: argparse.Namespace) -> int:
     offen = [item for item in ergebnisse if item.error is not None or item.unverifiable]
     print(f"\n{len(ergebnisse)} Aktien verglichen")
     print(f"  stimmen ueberein             {len(ergebnisse) - len(abweichend) - len(offen)}")
-    print(f"  neu bereinigt                {len(abweichend)}")
+    print(f"  weichen ab                   {len(abweichend)}")
     print(f"  nicht pruefbar               {len(offen)}")
     for item in abweichend:
         if item.comparison is not None:
-            print(f"\n{item.symbol}: {item.comparison.describe_rebased_days()}")
-    # Einzelne Nachkorrekturen sind kein Befund. Die groesste steht trotzdem
+            print(f"\n{item.symbol}: {item.comparison.describe_rebasing()}")
+    # Einzelne abweichende Kurse sind kein Befund. Die groesste steht trotzdem
     # hier: Eine Abweichung von Prozenten statt Promille fiele in der langen
     # Liste darueber nicht auf.
     groesste, symbol = max(
@@ -998,7 +998,7 @@ def command_verify_bars(args: argparse.Namespace) -> int:
         default=(0.0, ""),
     )
     if groesste:
-        print(f"\nGroesste einzelne Nachkorrektur: {groesste:.4%} ({symbol})")
+        print(f"\nGroesste einzelne Abweichung: {groesste:.4%} ({symbol})")
     if offen:
         print(f"\nNicht pruefbar: {', '.join(item.symbol for item in offen)}")
     return 1 if abweichend or offen else 0

@@ -92,10 +92,40 @@ def test_die_tage_nach_dem_stichtag_gehoeren_nicht_dazu() -> None:
 def test_ein_angebrochener_tag_beweist_nichts() -> None:
     """Morgens von Hand geholt: ein Bar gespeichert, am Nachmittag kommen
     dreizehn. Die Nachkorrektur des einen ist kein ganzer Tag."""
-    vergleich = compare_closes(bars(100.0), bars(100.01, 101.0, 102.0))
+    vergleich = compare_closes(
+        [*bars(99.0), *bars(100.0, versatz=96)],
+        [*bars(99.0), *bars(100.01, 101.0, 102.0, versatz=96)],
+    )
 
     assert len(vergleich.deviations) == 1
     assert not vergleich.rebased
+
+
+def test_weicht_alles_gemeinsame_ab_braucht_es_keinen_ganzen_tag() -> None:
+    """Die Antwort beginnt erst am angebrochenen Tag des Bestands."""
+    vergleich = compare_closes(bars(160.0, 161.0), bars(80.0, 80.5, 81.0))
+
+    assert vergleich.rebased
+    assert vergleich.rebased_days == ()
+    assert "2 von 2 gemeinsamen Bars" in vergleich.describe_rebasing()
+
+
+def test_ohne_gemeinsame_bars_ist_nichts_bewiesen() -> None:
+    assert not compare_closes(bars(160.0), bars(80.0, versatz=1)).rebased
+
+
+def test_ein_in_der_antwort_fehlender_bar_rettet_den_tag_nicht() -> None:
+    """Massgeblich ist, was geliefert wurde -- und das weicht durchgehend ab."""
+    alt = bars(160.0, 161.0, 162.0)
+    neu = bars(80.0, 80.5)
+
+    assert compare_closes(alt, neu).rebased_days == (date(2026, 9, 2),)
+
+
+def test_die_groesste_abweichung_zaehlt_nach_beiden_seiten() -> None:
+    vergleich = compare_closes(bars(99.0, 100.1, 100.0), bars(100.0, 100.0, 100.0))
+
+    assert vergleich.largest_deviation == pytest.approx(0.01)
 
 
 def test_ein_anderes_volumen_zaehlt_nicht() -> None:
@@ -124,13 +154,13 @@ def test_die_beschreibung_nennt_anzahl_zeitraum_und_verhaeltnis() -> None:
     assert "2.0000 bis 2.0000" in text
 
 
-def test_die_beschreibung_der_tage_nennt_den_splitfaktor() -> None:
+def test_die_beschreibung_der_neubereinigung_nennt_den_splitfaktor() -> None:
     """Und laesst eine Nachkorrektur an einem anderen Tag aussen vor."""
     alt = [*bars(158.0, 160.0), *bars(81.0, 82.0, versatz=96)]
     neu = [*bars(79.0, 80.0), *bars(81.01, 82.0, versatz=96)]
 
-    text = compare_closes(alt, neu).describe_rebased_days()
+    text = compare_closes(alt, neu).describe_rebasing()
 
-    assert "1 Handelstage" in text
+    assert "1 Handelstag(e)" in text
     assert "2026-09-02 bis 2026-09-02" in text
     assert "2.0000 bis 2.0000" in text

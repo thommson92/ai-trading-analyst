@@ -41,11 +41,18 @@ class BarComparison:
     """Nach Zeit aufsteigend."""
     rebased_days: tuple[date, ...] = ()
     """Handelstage, an denen **jeder** gelieferte Bar gespeichert ist und
-    abweicht, aufsteigend. Der Nachweis einer Neubereinigung."""
+    abweicht, aufsteigend."""
 
     @property
     def rebased(self) -> bool:
-        return bool(self.rebased_days)
+        """Steht der Bestand auf einem anderen Preisniveau als die Antwort?
+
+        Der gewoehnliche Nachweis ist ein ganzer abweichender Handelstag. Der
+        zweite gilt fuer gekuerzte Antworten: Beginnt eine erst am juengsten,
+        angebrochenen Tag des Bestands, ist kein ganzer Tag gemeinsam --
+        weichen dann **alle** gemeinsamen Bars ab, ist das dasselbe Muster.
+        """
+        return bool(self.rebased_days) or 0 < self.common == len(self.deviations)
 
     @property
     def largest_deviation(self) -> float:
@@ -60,13 +67,15 @@ class BarComparison:
             f"{self.deviations[-1].start.isoformat()}, {_verhaeltnis(self.deviations)}"
         )
 
-    def describe_rebased_days(self) -> str:
+    def describe_rebasing(self) -> str:
         """Die durchgehend abweichenden Handelstage und ihr Verhaeltnis -- bei
-        einem Split der Splitfaktor."""
+        einem Split der Splitfaktor. Ohne ganzen Tag die abweichenden Bars."""
+        if not self.rebased_days:
+            return self.describe_deviations()
         tage = set(self.rebased_days)
         betroffen = [item for item in self.deviations if _handelstag(item.start) in tage]
         return (
-            f"{len(self.rebased_days)} Handelstage mit durchgehend anderem Schlusskurs, "
+            f"{len(self.rebased_days)} Handelstag(e) mit durchgehend anderem Schlusskurs, "
             f"{self.rebased_days[0].isoformat()} bis {self.rebased_days[-1].isoformat()}, "
             f"{_verhaeltnis(betroffen)}"
         )
@@ -89,8 +98,8 @@ def compare_closes(
     """Vergleicht die Schlusskurse gleicher Zeitstempel.
 
     **Ohne Toleranz.** Ob zwei Kurse abweichen, entscheidet Gleichheit; ob das
-    eine Neubereinigung ist, entscheidet, ob ein **ganzer** Handelstag
-    abweicht. Eine Zahl, ab der eine Abweichung zaehlt, gibt es nirgends.
+    eine Neubereinigung ist, entscheidet das Muster (``rebased``). Eine Zahl, ab
+    der eine Abweichung zaehlt, gibt es nirgends.
 
     **Ganz ist ein Tag nur, wenn jeder gelieferte Bar auch gespeichert ist.**
     Der juengste Tag des Bestands ist meist angebrochen, nach einem Abruf von

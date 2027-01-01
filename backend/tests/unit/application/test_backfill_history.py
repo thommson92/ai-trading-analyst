@@ -473,7 +473,7 @@ class TestSplitnachweis:
 
         fehler = bericht.results[0].error
         assert fehler is not None
-        assert "1 Handelstage mit durchgehend anderem Schlusskurs" in fehler
+        assert "1 Handelstag(e) mit durchgehend anderem Schlusskurs" in fehler
         assert "2.0000" in fehler
         assert "refetch-bars" in fehler
 

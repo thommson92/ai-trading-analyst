@@ -199,6 +199,25 @@ class TestLebenszyklus:
 
         assert tageslauf(uow_factory, date(2026, 9, 4), bereinigt_ab).blocked
 
+    def test_eine_gekuerzte_antwort_nach_einem_ausfall_deckt_den_split_nicht_zu(
+        self, uow_factory: UowFactory
+    ) -> None:
+        """Der letzte Lauf war am 2. September mittags, der naechste nach zwei
+        Wochen Ausfall, und die Antwort beginnt erst an diesem angebrochenen
+        Tag. Ein ganzer gemeinsamer Tag fehlt -- und der uebernaechste Lauf
+        reichte nicht mehr so weit zurueck, um den Bruch noch zu finden."""
+        tageslauf(uow_factory, date(2026, 9, 2))
+        jetzt = new_york(date(2026, 9, 16), 13, 1)
+        tws = SplittendeTws(jetzt)
+        tws.nur_letzte_tage = len([t for t in handelstage(jetzt.date()) if t >= date(2026, 9, 2)])
+
+        (ergebnis,) = BackfillHistoryUseCase(tws, uow_factory, now=lambda: jetzt).execute(
+            (APH,)
+        ).results
+
+        assert ergebnis.blocked
+        assert "14 von 14 gemeinsamen Bars" in (ergebnis.error or "")
+
     def test_die_alte_reihe_traegt_den_bruch_vom_2_september(
         self, uow_factory: UowFactory
     ) -> None:
@@ -373,7 +392,10 @@ class TestKommandos:
         refetch = ["--config", config, "refetch-bars", "--provider", "ibkr", "--symbols", "APH"]
 
         assert main(verify) == 1
-        assert "ABWEICHUNG" in capsys.readouterr().out
+        ausgabe = capsys.readouterr().out
+        assert "ABWEICHUNG" in ausgabe
+        # Der Splitfaktor ist keine einzelne Abweichung.
+        assert "Groesste einzelne" not in ausgabe
 
         # Fuenf Jahre gibt das Doppel nicht her -- wie bei einer jungen
         # Notierung genuegt, dass die neue Reihe die alte abdeckt.
@@ -385,8 +407,8 @@ class TestKommandos:
         assert main(verify) == 0
         ausgabe = capsys.readouterr().out
         assert "ok" in ausgabe
-        assert "1 einzeln nachkorrigiert (hoechstens 0.01" in ausgabe
-        assert "Groesste einzelne Nachkorrektur: 0.01" in ausgabe
+        assert "1 abweichende Schlusskurse (hoechstens 0.01" in ausgabe
+        assert "Groesste einzelne Abweichung: 0.01" in ausgabe
 
     def test_ein_abriss_ergibt_rueckgabewert_1_und_aendert_nichts(
         self, config: str, tws: SplittendeTws, uow_factory: UowFactory
