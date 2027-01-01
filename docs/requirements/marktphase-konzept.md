@@ -1,15 +1,16 @@
 # Konzept: Marktphase, Schwankung und Trends in der Kandidatenauswahl
 
-- Stand: 2026-12-28, zur Diskussion. Nichts davon ist umgesetzt.
+- Stand: 2027-01-01, die drei offenen Fragen sind entschieden (siehe Ende).
+  Umgesetzt ist davon nur die Messung.
 - Ziel: sichere Put-Verkäufe, ein bis zwei je Woche, höchstens drei Aktien am
   Tag ansehen.
 - Gemessen wird nach [ADR 0080](../adr/0080-messplan-wendepunkte.md).
 
 ## Der Vorschlag in Kürze
 
-1. **Die Marktphase entscheidet, wie viel verkauft wird, nicht welche Aktie.**
-   Sie ist an einem Tag für alle Kandidaten gleich und kann sie deshalb nicht
-   sortieren.
+1. **Die Marktphase wird angezeigt und greift nirgends ein.** Sie ist an einem
+   Tag für alle Kandidaten gleich und kann sie deshalb nicht sortieren. Ob bei
+   ungünstiger Lage weniger verkauft wird, entscheidet der Projektinhaber selbst.
 2. **Schwankung und Trend der einzelnen Aktie** unterscheiden sich von Kandidat
    zu Kandidat. Nur sie können in die Signalstärke eingehen.
 3. **Die Rezession bleibt draußen.** Sie wird zu spät festgestellt, und mit
@@ -50,6 +51,11 @@ In den acht Monaten liefen Put-Verkäufe **besser**, wenn der Markt unter seinem
 20-Tage-Schnitt lag (gemessen am Durchschnitt unserer Aktien, nicht am S&P
 500). Ein Filter „nur im Aufwärtstrend“ hätte also geschadet. In einem echten
 Bärenmarkt kann das kippen. Genau dafür brauchen wir 2022.
+
+Dazu kommt der **VIX**, die erwartete Schwankung des S&P 500. Die Schwankung aus
+Kursen sagt, was war; der VIX sagt, womit der Optionsmarkt rechnet. Quelle ist
+ebenfalls IBKR. Gemessen werden ein außergewöhnlich hoher und ein außergewöhnlich
+ruhiger VIX sowie ein Stand ab 20.
 
 ### 2. Marktbreite
 
@@ -115,23 +121,23 @@ Auch das wäre eine neue Datenquelle und bräuchte ein eigenes ADR.
 |---|---|---|
 | 0 | Messung über fünf Jahre | Export vom Server |
 | 1 | Punkte, Marktbreite und Schwankungsrang **anzeigen**, Kandidaten nach Punkten sortieren | H2 bestanden |
-| 2 | Marktampel begrenzt die Zahl der neuen Trades je Woche | derselbe Effekt in mindestens drei von vier Jahren, danach auch auf neuen Tagen ab Januar 2027 |
-| 3 | Schwankung oder Trendkombination als weiterer Punkt | wie Stufe 2 |
+| 2 | Marktampel **anzeigen**, ohne Wirkung auf die Zahl der Trades | derselbe Effekt in mindestens drei von vier Jahren |
+| 3 | Schwankung oder Trendkombination als weiterer Punkt | wie Stufe 2, danach auch auf neuen Tagen ab Januar 2027 |
 
 Eine mögliche Ampel, zum Diskutieren und nicht gemessen:
 
-| Ampel | Lage | Neue Trades je Woche |
-|---|---|---|
-| Grün | Breite unter 60 %, S&P 500 über seinem 200-Tage-Schnitt | bis zu zwei |
-| Gelb | Breite ab 60 % **oder** S&P 500 unter seinem 200-Tage-Schnitt | höchstens einer |
-| Rot | beides | keiner |
+| Ampel | Lage |
+|---|---|
+| Grün | Breite unter 60 %, S&P 500 über seinem 200-Tage-Schnitt |
+| Gelb | Breite ab 60 % **oder** S&P 500 unter seinem 200-Tage-Schnitt |
+| Rot | beides |
 
-## Zu entscheiden
+Ob und wie der VIX in die Ampel eingeht, entscheidet die Messung. Für die Anzeige
+im Tageslauf braucht er eine dauerhafte Quelle und ein eigenes ADR.
 
-1. Soll die Marktphase die **Zahl** der Trades begrenzen, oder soll sie nur
-   angezeigt werden?
-2. Bleibt es bei „hohe Schwankung ist kein Ausschluss“, bis echte
-   Optionspreise etwas anderes zeigen?
-3. Reicht dir für den S&P 500 `SPY` aus IBKR, oder möchtest du zusätzlich den
-   VIX? Der VIX zeigt die erwartete statt der vergangenen Schwankung, wäre aber
-   eine neue Datenquelle.
+## Entschieden am 2027-01-01
+
+1. Die Marktphase wird **nur angezeigt**. Sie begrenzt die Zahl der Trades nicht.
+2. **Hohe Schwankung der Aktie ist kein Ausschluss**, bis echte Optionspreise
+   etwas anderes zeigen.
+3. Der **VIX kommt zusätzlich** zu `SPY` als Quelle hinzu, zuerst in der Messung.

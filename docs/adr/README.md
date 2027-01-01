@@ -136,7 +136,7 @@ entsteht ein neues ADR, das das alte ausdruecklich abloest.
 | 0077 | Liquiditätsstufe `POOR` in Meldung und Attraktivität (AUDIT-003-005) | *reserviert* |
 | [0078](0078-ruhezeiten-um-die-handelszeitpunkte.md) | Ruhezeiten um die Handelszeitpunkte | Vorgeschlagen; ausgesetzt durch ADR 0079 |
 | [0079](0079-tws-ohne-zweite-anwendung.md) | Die TWS ohne zweite Anwendung — Lesemodus und keine Ruhezeiten | Vorgeschlagen |
-| [0080](0080-messplan-wendepunkte.md) | Messplan Wende-Punkte — erst festlegen, dann auf neuen Daten messen | Vorgeschlagen |
+| [0080](0080-messplan-wendepunkte.md) | Messplan Wende-Punkte — erst festlegen, dann auf neuen Daten messen | Angenommen |
 
 ## Offene Entscheidungen
 

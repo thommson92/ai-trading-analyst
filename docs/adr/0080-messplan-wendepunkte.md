@@ -1,7 +1,8 @@
 # ADR 0080: Messplan Wende-Punkte — erst festlegen, dann auf neuen Daten messen
 
-- Status: Vorgeschlagen (angenommen mit der Freigabe durch den Projektinhaber)
-- Datum: 2026-12-28
+- Status: Angenommen (Freigabe durch den Projektinhaber am 2027-01-01)
+- Datum: 2026-12-28, ergänzt am 2027-01-01 um den VIX als Nebenfrage, vor dem
+  ersten Blick auf die neuen Daten
 - Baut auf: [ADR 0056](0056-kaufsignale-und-zusatzkriterien.md),
   [ADR 0057](0057-torbedingungen-und-episoden.md) (Regel und Episoden),
   [ADR 0058](0058-optionsvorschlaege-im-rueckblick.md) (Put im Rückblick),
@@ -123,6 +124,12 @@ Diese Vergleiche stehen deshalb getrennt, ohne Urteil:
   (umgekehrt).
 - **Marktbreite:** Anteil aller Aktien der Watchlist über ihrem
   40-Kerzen-Durchschnitt am selben Tag. Hoch ab 60 %, ausverkauft unter 30 %.
+- **VIX:** die erwartete Schwankung des S&P 500, Schlussstand des letzten
+  Handelstags **vor** dem Einstieg. Eingeordnet wie die Schwankung oben: Rang in
+  den letzten 252 Handelstagen, ab dem 90. Perzentil außergewöhnlich hoch, bis
+  zum 10. außergewöhnlich ruhig. Dazu der Stand selbst: ab 20 gegen darunter.
+  Der Rang allein übersähe ein Jahr wie 2022, in dem der VIX durchgehend hoch
+  stand und deshalb selten auffiel.
 - **Blickformel:** eine Formel, die die Ja-/Nein-Urteile des Projektinhabers
   nachbildet. Ihre Gewichte stehen im Anhang und sind eingefroren.
 - **Auswahl:** die drei besten je Tag und die zwei besten je Woche, nach
@@ -140,10 +147,17 @@ ausgerechnet 2022.
 Für die Aktien selbst reicht der Bestand dafür nicht. Ihr langfristiger Trend
 beginnt etwa im Juni, ihr Schwankungsrang etwa im September 2022.
 
+Der **VIX** kommt ebenfalls über IBKR, als Tagesschlüsse über sieben Jahre. Er
+steht in einer eigenen Datei neben dem Export und nicht im Bestand, denn er ist
+ein Index und keine Aktie mit 195-Minuten-Kerzen. Fehlt er, bleiben seine Felder
+leer. Die Hauptfragen brauchen ihn nicht.
+
 ### 6. Datenweg
 
-Auf dem Server laufen nur vorhandene Kommandos (`deepen-history` für `SPY`,
-`export-bars`). Gerechnet wird mit dem neuen Kommando `measure-puts` auf den
+Auf dem Server laufen die vorhandenen Kommandos `deepen-history` für `SPY` und
+`export-bars`, dazu einmalig das Skript `scripts/vix_export.py`. Es stellt eine
+einzige Anfrage an IBKR, schreibt eine Datei und berührt weder Datenbank noch
+Installation. Gerechnet wird mit dem neuen Kommando `measure-puts` auf den
 exportierten Dateien. Es öffnet keine Datenbank und keine Verbindung zur TWS
 und verändert keinen Bestand.
 
@@ -173,6 +187,14 @@ der Messung nicht nachgezogen; geänderte Schwellen brauchen neue Daten.
   Er ist der Kontrakt, den es sicher gab. Den Maßstab nach dem ersten Blick auf
   das Ergebnis zu wechseln, wäre genau der Fehler, den dieser Plan verhindern
   soll.
+- **VIX über IBKR und nicht als freier Download:** Die Nutzungsbedingungen von
+  [Cboe](https://www.cboe.com/terms) und [FRED](https://fred.stlouisfed.org/legal/)
+  erlauben private Nutzung, schränken aber das Speichern ein. IBKR ist als
+  Quelle freigegeben (ADR 0014). Ob das Konto die Daten des Index enthält, zeigt
+  erst der Abruf.
+- **Der VIX ersetzt den Volatilitätsaufschlag nicht.** ADR 0058, Festlegung 2,
+  hat ihn dafür abgelehnt, und dabei bleibt es. Hier beschreibt er nur die Lage
+  am Markt und verändert weder Strike noch Prämie.
 - **Rechnen außerhalb des Servers:** Der Server läuft auf `main` und trägt den
   Tageslauf. Für eine Messung wird dort kein ungeprüfter Zweig ausgecheckt.
 
