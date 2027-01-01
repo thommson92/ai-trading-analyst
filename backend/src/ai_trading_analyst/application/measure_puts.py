@@ -30,6 +30,7 @@ from ai_trading_analyst.domain.backtesting.group_comparison import (
     select_best,
     weighted_metrics,
 )
+from ai_trading_analyst.domain.backtesting.look_score import look_score
 from ai_trading_analyst.domain.backtesting.market_context import (
     NO_CONTEXT,
     TREND_LENGTHS,
@@ -43,14 +44,13 @@ from ai_trading_analyst.domain.backtesting.options_trade import (
     OptionTrade,
     simulate_put_sale,
 )
-from ai_trading_analyst.domain.backtesting.turning_points import (
-    ATR_LENGTH,
-    TurningPoints,
-    look_score,
-    turning_points_at,
-)
 from ai_trading_analyst.domain.screening import CandidateRuleParameters, CandleSeries
 from ai_trading_analyst.domain.technical.snapshot import average_true_range
+from ai_trading_analyst.domain.technical.turning_points import (
+    ATR_LENGTH,
+    TurningPoints,
+    turning_points_at,
+)
 
 MARKET_SYMBOL = "SPY"
 """Der S&P 500 im Bestand -- nie eine Aktie der Auswertung."""

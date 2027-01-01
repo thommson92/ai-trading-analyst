@@ -433,6 +433,17 @@ class ScreeningResultOrm(Base):
     und ``fundamentals_tag_conflicts``. Neunzehn Felder je Vorschlag als
     Spalten waeren mehr als fuer alle uebrigen Analysemodule zusammen."""
 
+    # Die Wende-Punkte (ADR 0081) -- nur bei CANDIDATE gesetzt, und NULL bei
+    # allem, was vorher gespeichert wurde: Damals wurde jeder Kandidat
+    # gemeldet, und nachgerechnete Punkte waeren nicht der damalige Stand.
+    turning_points: Mapped[int | None] = mapped_column(nullable=True)
+    """NULL mit gesetzter Version heisst: nicht berechenbar."""
+    turning_points_threshold: Mapped[int | None] = mapped_column(nullable=True)
+    """Die Meldeschwelle dieses Laufs. Zusammen mit der Punktzahl sagt sie,
+    ob der Kandidat gemeldet wurde -- danach fragt die Wiederholsperre."""
+    turning_points_version: Mapped[str | None] = mapped_column(nullable=True)
+    turning_points_features: Mapped[dict[str, float] | None] = mapped_column(JSONB, nullable=True)
+
     # Die Empfehlungsstufe (Doc 10, Paragraph 6.12 Punkt 16; ADR 0046) --
     # wie die Scores nur bei CANDIDATE gesetzt.
     recommendation: Mapped[Recommendation | None] = mapped_column(

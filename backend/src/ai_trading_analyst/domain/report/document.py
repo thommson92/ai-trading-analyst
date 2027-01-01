@@ -106,6 +106,7 @@ def _inhalte(report: StockReport) -> dict[ReportSection, Any]:
         inhalte[ReportSection.TECHNISCHE_LAGE] = {
             "deterministisch": _rein(technical),
             "einordnung": _rein(einordnung) if einordnung is not None else None,
+            "wende_punkte": _rein(report.turning_points),
         }
         if technical.zones:
             inhalte[ReportSection.ZONEN] = _rein(technical.zones)

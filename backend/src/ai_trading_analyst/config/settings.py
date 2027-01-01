@@ -953,6 +953,9 @@ class NotificationsConfig(_Section):
     """Benachrichtigungsverhalten (Doc 10, Paragraph 6.13)."""
 
     send_when_no_candidates: bool = False
+    min_turning_points: int = Field(default=3, ge=0, le=5)
+    """Ab wie vielen Wende-Punkten ein Kandidat gemeldet wird (ADR 0081).
+    Gespeichert und im Dashboard sichtbar ist jeder; ``0`` meldet alle."""
     channel: Literal["dry_run", "telegram"] = "dry_run"
     """``pushover`` stand hier bis 2026-09-01 und war nie gebaut (ADR 0024,
     Nachtrag). Ein Wert, den die Konfiguration annimmt und die Anwendung

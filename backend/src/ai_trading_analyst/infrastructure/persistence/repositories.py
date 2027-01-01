@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from datetime import date, datetime
 from types import MappingProxyType
 from typing import Any
@@ -99,8 +100,11 @@ from ai_trading_analyst.domain.technical import (
     TechnicalStatus,
     TrendDirection,
     TrendStrength,
+    TurningPoints,
+    TurningPointsRating,
     ZoneKind,
     ZoneStrength,
+    is_below_threshold,
 )
 
 from .orm import (
@@ -504,6 +508,36 @@ def _score_columns(prefix: str, score: ScoreResult | None) -> dict[str, Any]:
             "begrenzende_risiken": list(score.limiting_risks),
         },
     }
+
+
+def _turning_points_columns(rating: TurningPointsRating | None) -> dict[str, Any]:
+    if rating is None:
+        return {}
+    return {
+        "turning_points": rating.points,
+        "turning_points_threshold": rating.notification_threshold,
+        "turning_points_version": rating.version,
+        "turning_points_features": (
+            asdict(rating.features) if rating.features is not None else None
+        ),
+    }
+
+
+def _turning_points_from_row(row: ScreeningResultOrm) -> TurningPointsRating | None:
+    if row.turning_points_version is None:
+        return None
+    if row.turning_points_threshold is None:
+        raise ValueError(
+            f"Screening-Ergebnis {row.id}: Wende-Punkte ohne Meldeschwelle -- "
+            "die Zeile ist beschaedigt"
+        )
+    merkmale = row.turning_points_features
+    return TurningPointsRating(
+        version=row.turning_points_version,
+        points=row.turning_points,
+        features=TurningPoints(**merkmale) if merkmale is not None else None,
+        notification_threshold=row.turning_points_threshold,
+    )
 
 
 def _recommendation_columns(empfehlung: RecommendationResult | None) -> dict[str, Any]:
@@ -1099,6 +1133,7 @@ def _outcome_from_row(row: ScreeningResultOrm) -> StockScreeningOutcome:
         decision_candle_index=row.decision_candle_index,
         evaluated_at=row.evaluated_at,
         signal_rule_version=row.signal_rule_version,
+        turning_points=_turning_points_from_row(row),
         technical=_technical_from_row(row),
         technical_assessment=_technical_ai_from_row(row),
         earnings=earnings,
@@ -1156,6 +1191,7 @@ class SqlAlchemyScreeningResultRepository:
             research_reason=research.reason if research is not None else None,
             research_coverage=research.coverage if research is not None else None,
             **_research_evidence_columns(research.evidence if research is not None else None),
+            **_turning_points_columns(outcome.turning_points),
             **_technical_columns(outcome.technical),
             **_technical_ai_columns(outcome.technical_assessment),
             **_fundamentals_columns(outcome.fundamentals),
@@ -1281,6 +1317,8 @@ class SqlAlchemyScreeningResultRepository:
                 StockOrm.symbol,
                 ScreeningResultOrm.evaluated_at,
                 ScreeningResultOrm.analysis_run_id,
+                ScreeningResultOrm.turning_points,
+                ScreeningResultOrm.turning_points_threshold,
             )
             .join(StockOrm, StockOrm.id == ScreeningResultOrm.stock_id)
             .where(
@@ -1296,8 +1334,14 @@ class SqlAlchemyScreeningResultRepository:
             .order_by(StockOrm.symbol, ScreeningResultOrm.evaluated_at.desc())
         )
         return {
-            symbol: CandidateAnalysisAnchor(evaluated_at=evaluated_at, analysis_run_id=run_id)
-            for symbol, evaluated_at, run_id in self._session.execute(query).tuples().all()
+            symbol: CandidateAnalysisAnchor(
+                evaluated_at=evaluated_at,
+                analysis_run_id=run_id,
+                below_threshold=is_below_threshold(punkte, schwelle),
+            )
+            for symbol, evaluated_at, run_id, punkte, schwelle in self._session.execute(query)
+            .tuples()
+            .all()
         }
 
     def symbols_for_run(self, run_id: uuid.UUID) -> frozenset[str]:

@@ -1,4 +1,4 @@
-"""Tests der Wende-Punkte und der Blickformel (ADR 0080)."""
+"""Tests der Wende-Punkte (ADR 0080, ADR 0081)."""
 
 from __future__ import annotations
 
@@ -7,12 +7,17 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from ai_trading_analyst.domain.backtesting.turning_points import (
+from ai_trading_analyst.domain.screening import Candle, CandleSeries, IndicatorValues
+from ai_trading_analyst.domain.technical.snapshot import average_true_range
+from ai_trading_analyst.domain.technical.turning_points import (
+    ATR_LENGTH,
+    TURNING_POINTS_VERSION,
     TurningPoints,
-    look_score,
+    TurningPointsRating,
+    is_below_threshold,
+    rate_turning_points,
     turning_points_at,
 )
-from ai_trading_analyst.domain.screening import Candle, CandleSeries, IndicatorValues
 
 RUHIG = IndicatorValues(rsi=50.0, rsi_ma=50.0, ema5=99.0, ema20=100.0)
 
@@ -110,68 +115,48 @@ class TestPunktzahl:
         assert TurningPoints(20.0, 12.0, 15.0, 8.0, 0.5).points == 5
 
 
-class TestBlickformel:
-    MITTEL = TurningPoints(
-        lowest_rsi=37.5555, decline_atr=0.0, rsi_lead=7.2724, room_atr=4.7830, efficiency=0.1223
-    )
-
-    @staticmethod
-    def _score(indikatoren: dict[int, IndicatorValues], punkte: TurningPoints) -> float | None:
-        return look_score(reihe([100.0] * 62, indikatoren), [1.0] * 62, 61, punkte)
-
-    def test_an_den_mittelwerten_bleiben_konstante_dauer_und_abstand(self) -> None:
-        """Alle vier uebergebenen Merkmale stehen auf ihrem Mittel und tragen
-        nichts bei. Es bleiben die Dauer (62 Kerzen, begrenzt durch die
-        Reihe) und der Abstand null zum EMA 20."""
-        dauer = 0.1765 * (62 - 19.1437) / 19.8096
-        abstand = 1.0841 * (0 - 0.5337) / 0.6555
-
-        assert self._score({}, self.MITTEL) == pytest.approx(-0.8041 + dauer + abstand)
+class TestMeldeschwelle:
+    """Die eine Regel fuer Meldung, Sperre und Dashboard (ADR 0081)."""
 
     @pytest.mark.parametrize(
-        ("feld", "streuung", "gewicht"),
+        ("punkte", "schwelle", "darunter"),
         [
-            ("rsi_lead", 6.7426, 0.7827),
-            ("lowest_rsi", 6.8489, -0.4245),
-            ("room_atr", 2.9611, 0.3402),
-            ("efficiency", 0.0889, 0.5148),
+            pytest.param(2, 3, True, id="knapp darunter"),
+            pytest.param(3, 3, False, id="genau erreicht"),
+            pytest.param(0, 0, False, id="Schwelle null meldet alle"),
+            pytest.param(None, 3, False, id="unbekannt ist nicht niedrig"),
+            pytest.param(None, None, False, id="Zeile vor ADR 0081"),
         ],
     )
-    def test_eine_streuung_mehr_bringt_genau_das_gewicht(
-        self, feld: str, streuung: float, gewicht: float
-    ) -> None:
-        hoeher = replace(self.MITTEL, **{feld: getattr(self.MITTEL, feld) + streuung})
-        vorher, nachher = self._score({}, self.MITTEL), self._score({}, hoeher)
+    def test_die_regel(self, punkte: int | None, schwelle: int | None, darunter: bool) -> None:
+        assert is_below_threshold(punkte, schwelle) is darunter
 
-        assert vorher is not None and nachher is not None
-        assert nachher - vorher == pytest.approx(gewicht)
+    def test_die_punkte_des_laufs_sind_die_der_messung(self) -> None:
+        """Dieselbe Rechnung wie ``measure-puts`` -- sonst gaelte die
+        gemessene Schwelle nicht fuer das, was der Lauf meldet."""
+        series = reihe(GEFALLEN)
+        gemessen = turning_points_at(series, average_true_range(series.candles, ATR_LENGTH), 61)
 
-    def test_der_abstand_zum_ema20_zaehlt_in_atr(self) -> None:
-        naeher = self._score({61: replace(RUHIG, ema20=99.5)}, self.MITTEL)
-        auf = self._score({}, self.MITTEL)
+        bewertung = rate_turning_points(series, 61, notification_threshold=3)
 
-        assert naeher is not None and auf is not None
-        assert naeher - auf == pytest.approx(1.0841 * 0.5 / 0.6555)
+        assert gemessen is not None
+        assert bewertung == TurningPointsRating(
+            version=TURNING_POINTS_VERSION,
+            points=gemessen.points,
+            features=gemessen,
+            notification_threshold=3,
+        )
 
-    def test_ausreisser_sind_auf_drei_streuungen_begrenzt(self) -> None:
-        weit = self._score({}, replace(self.MITTEL, room_atr=100.0))
-        noch_weiter = self._score({}, replace(self.MITTEL, room_atr=1000.0))
+    def test_ohne_historie_ist_die_punktzahl_unbekannt(self) -> None:
+        bewertung = rate_turning_points(reihe([100.0] * 20), 19, notification_threshold=3)
 
-        assert weit is not None and weit == noch_weiter
+        assert bewertung.points is None and bewertung.features is None
+        assert not bewertung.below_threshold
 
-    def test_die_dauer_endet_vor_einer_frischen_kreuzung(self) -> None:
-        darueber = replace(RUHIG, ema5=101.0)
-        frisch = dict.fromkeys(range(56, 62), darueber)
-        alt = dict.fromkeys(range(55, 62), darueber)
-        kurz_davor = {**frisch, 53: darueber}
+    def test_die_gespeicherte_punktzahl_gilt(self) -> None:
+        """Auch wenn die Merkmale mit den heutigen Schwellen etwas anderes
+        ergaeben."""
+        alle_fuenf = TurningPoints(20.0, 12.0, 15.0, 8.0, 0.5)
+        frueher = TurningPointsRating("wende-punkte-0.9", 2, alle_fuenf, 3)
 
-        lang = self._score(frisch, self.MITTEL)
-        null = self._score(alt, self.MITTEL)
-        zwei = self._score(kurz_davor, self.MITTEL)
-
-        assert lang is not None and null is not None and zwei is not None
-        assert lang - null == pytest.approx(0.1765 * 56 / 19.8096)
-        assert zwei - null == pytest.approx(0.1765 * 2 / 19.8096)
-
-    def test_ohne_durchschnitt_gibt_es_keinen_wert(self) -> None:
-        assert self._score({61: replace(RUHIG, ema20=None)}, self.MITTEL) is None
+        assert frueher.below_threshold

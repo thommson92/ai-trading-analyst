@@ -13,6 +13,16 @@ import { Laufkennzahlen } from './Laufkennzahlen';
 import { Sperrliste } from './Sperrliste';
 import { Warnungen } from './Warnungen';
 
+function Kandidatenraster({ kandidaten }: { kandidaten: readonly ReportSummary[] }): ReactNode {
+  return (
+    <div className="kandidatenraster">
+      {kandidaten.map((bericht) => (
+        <Kandidatenkarte key={bericht.report_id} bericht={bericht} />
+      ))}
+    </div>
+  );
+}
+
 export function Laufdetail({
   lauf,
   letzterErfolg,
@@ -22,6 +32,8 @@ export function Laufdetail({
   letzterErfolg?: AnalysisRun | null;
   kandidaten: readonly ReportSummary[];
 }): ReactNode {
+  const gemeldet = kandidaten.filter((bericht) => !bericht.below_threshold);
+  const nurGespeichert = kandidaten.filter((bericht) => bericht.below_threshold);
   return (
     <div className="laufdetail">
       <Karte titel="Lauf">
@@ -33,14 +45,17 @@ export function Laufdetail({
       <Karte titel="Kandidaten nach Swing-Score">
         {kandidaten.length === 0 ? (
           <Leer>Dieser Lauf hat keinen Kandidaten hervorgebracht.</Leer>
+        ) : gemeldet.length === 0 ? (
+          <Leer>Kein Kandidat dieses Laufs erreichte die Meldeschwelle.</Leer>
         ) : (
-          <div className="kandidatenraster">
-            {kandidaten.map((bericht) => (
-              <Kandidatenkarte key={bericht.report_id} bericht={bericht} />
-            ))}
-          </div>
+          <Kandidatenraster kandidaten={gemeldet} />
         )}
       </Karte>
+      {nurGespeichert.length > 0 && (
+        <Karte titel={`Nicht gemeldet, zu wenige Wende-Punkte (${String(nurGespeichert.length)})`}>
+          <Kandidatenraster kandidaten={nurGespeichert} />
+        </Karte>
+      )}
       <Sperrliste gesperrt={lauf.suppressed} fensterTage={lauf.suppression_window_days} />
     </div>
   );

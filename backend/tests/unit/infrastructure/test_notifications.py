@@ -241,7 +241,7 @@ class TestKuerzung:
 
 
 class TestLaengeEinerEchtenMeldung:
-    """Wie viele Kandidaten passen, bevor gekuerzt wird (ADR 0055).
+    """Wie viele Kandidaten passen, bevor gekuerzt wird (ADR 0055, ADR 0081).
 
     **Gemessen an dem, was tatsaechlich versendet wird** -- also an
     ``Betreff + Leerzeile + Text``, nicht am Text allein. Der erste Anlauf
@@ -249,7 +249,7 @@ class TestLaengeEinerEchtenMeldung:
     optimistisch; der Betreff waechst ausserdem mit der Kandidatenzahl.
 
     Der Test steht hier und nicht beim Renderer: Die Grenze ist eine
-    Eigenschaft des Kanals. Wandern die Zahlen, gehoert die Tabelle in
+    Eigenschaft des Kanals. Wandern die Zahlen, gehoert der Nachtrag in
     ADR 0055 nachgezogen.
     """
 
@@ -270,21 +270,22 @@ class TestLaengeEinerEchtenMeldung:
                 aktien=200,
             ),
             timezone="America/New_York",
+            min_turning_points=3,
         )
         _notifier(httpx.MockTransport(handler)).send(betreff, text)
         assert len(gesendet[0]) <= MAX_TEXT_ZEICHEN
         return gesendet[0]
 
-    def test_im_unguenstigsten_fall_passen_dreiundzwanzig(self) -> None:
-        """Der laengstmoegliche Block: Stufe, drei Signale, Risiko- und
+    def test_im_unguenstigsten_fall_passen_einundzwanzig(self) -> None:
+        """Der laengstmoegliche Block: Stufe, Punkte, Signale, Risiko- und
         Earnings-Hinweis, Put-Vorschlag -- drei Zeilen plus Leerzeile."""
-        assert "gekuerzt" not in self._versendet(23, swing=8.6, voll=True)
-        assert "gekuerzt" in self._versendet(24, swing=8.6, voll=True)
+        assert "gekuerzt" not in self._versendet(21, swing=8.6, voll=True)
+        assert "gekuerzt" in self._versendet(22, swing=8.6, voll=True)
 
-    def test_watch_zweizeiler_passen_zweiundachtzig(self) -> None:
+    def test_watch_zweizeiler_passen_zweiundsechzig(self) -> None:
         """WATCH ohne Hinweise und ohne Put-Zeile -- der kuerzeste Block."""
-        assert "gekuerzt" not in self._versendet(82, swing=5.0, voll=False)
-        assert "gekuerzt" in self._versendet(83, swing=5.0, voll=False)
+        assert "gekuerzt" not in self._versendet(62, swing=5.0, voll=False)
+        assert "gekuerzt" in self._versendet(63, swing=5.0, voll=False)
 
     def test_jenseits_der_grenze_wird_gekuerzt_und_nicht_verworfen(self) -> None:
         """Der eigentliche Zweck: Aus "viele Kandidaten" darf nicht "keine

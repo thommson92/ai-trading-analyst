@@ -23,7 +23,7 @@ from ai_trading_analyst.domain.backtesting.market_context import (
     VolatilityIndexReading,
 )
 from ai_trading_analyst.domain.backtesting.options_trade import OptionTrade, TradeOutcome
-from ai_trading_analyst.domain.backtesting.turning_points import TurningPoints
+from ai_trading_analyst.domain.technical import TurningPoints
 
 NEU = date(2024, 3, 5)
 

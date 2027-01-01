@@ -497,6 +497,11 @@ scheduler:
 
 notifications:
   send_when_no_candidates: false
+  # Gemeldet wird ein Kandidat erst ab dieser Zahl von Wende-Punkten, 0 bis 5
+  # (ADR 0081). Alle uebrigen werden ebenso vollstaendig analysiert und stehen
+  # im Dashboard. Drei ist die gemessene Schwelle (ADR 0080); mehr Punkte sind
+  # danach nicht besser. 0 meldet jeden Kandidaten.
+  min_turning_points: 3
   # Ausgeliefert bewusst 'dry_run' -- der Kanal ist seit ADR 0024 Telegram,
   # aber ein produktiver Server soll ihn ueber das Argument in der
   # Aufgabenplanung scharf schalten, nicht ueber diese Datei (dasselbe Muster

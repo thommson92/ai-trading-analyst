@@ -102,6 +102,12 @@ const EINORDNUNG_FELDER = [
   'reason',
 ];
 
+const WENDE_FELDER = ['points', 'notification_threshold', 'features', 'version'];
+
+function inAtr(wert: number | null): string | null {
+  return wert === null ? null : `${wert.toFixed(1)} ATR`;
+}
+
 function Einstufung({
   objekt,
   schluessel,
@@ -130,6 +136,8 @@ export function Technik({ dokument }: { dokument: ReportDocument }): ReactNode {
   const lage = inhaltObjekt(a['TECHNISCHE_LAGE']);
   const det = feldObjekt(lage, 'deterministisch');
   const ki = feldObjekt(lage, 'einordnung');
+  const wende = feldObjekt(lage, 'wende_punkte');
+  const merkmale = feldObjekt(wende, 'features');
   const zonen = objektliste(inhaltListe(a['ZONEN']));
   const trend = feldText(det, 'trend');
   const risiken = textliste(feldListe(ki, 'false_signal_risks'));
@@ -199,6 +207,42 @@ export function Technik({ dokument }: { dokument: ReportDocument }): ReactNode {
         )}
         <Restfelder objekt={det} ausser={LAGE_FELDER} />
       </Karte>
+      {wende !== null && (
+        <Karte titel="Wende-Punkte (deterministisch)">
+          <Kennzahlen>
+            <Kennzahl
+              label="Punkte"
+              wert={feldZahl(wende, 'points')}
+              hinweis={`gemeldet ab ${String(feldZahl(wende, 'notification_threshold') ?? '?')}`}
+              betont
+            />
+            <Kennzahl
+              label="Tiefster RSI (12 Kerzen)"
+              wert={feldZahl(merkmale, 'lowest_rsi')?.toFixed(1) ?? null}
+            />
+            <Kennzahl
+              label="Rückgang"
+              wert={inAtr(feldZahl(merkmale, 'decline_atr'))}
+              hinweis="Hoch aus 60 bis Tief aus 20 Kerzen"
+            />
+            <Kennzahl
+              label="RSI über Durchschnitt"
+              wert={feldZahl(merkmale, 'rsi_lead')?.toFixed(1) ?? null}
+            />
+            <Kennzahl
+              label="Platz bis zum Hoch"
+              wert={inAtr(feldZahl(merkmale, 'room_atr'))}
+              hinweis="Hoch aus 60 Kerzen"
+            />
+            <Kennzahl
+              label="Zügigkeit"
+              wert={feldZahl(merkmale, 'efficiency')?.toFixed(2) ?? null}
+              hinweis="1 geradlinig, 0 hin und her"
+            />
+          </Kennzahlen>
+          <Restfelder objekt={wende} ausser={WENDE_FELDER} />
+        </Karte>
+      )}
       <Karte titel="KI-Einordnung" kopf={<Badge variante="info">Sprachmodell</Badge>}>
         {ki === null ? (
           <p className="zustand zustand-leer">Keine Einordnung im Bericht.</p>

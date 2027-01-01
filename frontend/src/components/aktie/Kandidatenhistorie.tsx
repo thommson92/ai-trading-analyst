@@ -35,6 +35,13 @@ const SPALTEN: readonly Spalte<ReportSummary>[] = [
     render: (b) => <Signalbuchstaben buchstaben={b.signal_letters} />,
   },
   {
+    schluessel: 'punkte',
+    titel: 'Punkte',
+    zahl: true,
+    render: (b) => b.turning_points ?? '–',
+    sortWert: (b) => b.turning_points,
+  },
+  {
     schluessel: 'empfehlung',
     titel: 'Empfehlung',
     render: (b) => <Empfehlungsbadge stufe={b.recommendation} />,

@@ -59,6 +59,7 @@ from ai_trading_analyst.domain.scoring import ScoreKind, ScoreStatus
 from ai_trading_analyst.domain.screening import (
     SIGNAL_RULE_VERSION,
     CandidateRuleParameters,
+    CandleSeries,
     ScreeningResult,
     ScreeningStatus,
 )
@@ -69,6 +70,7 @@ from ai_trading_analyst.domain.technical import (
     TechnicalAssessmentStatus,
     TechnicalSnapshot,
     TechnicalStatus,
+    TurningPointsRating,
 )
 from ai_trading_analyst.observability import configure_logging
 from tests.unit.application.conftest import (
@@ -88,6 +90,7 @@ from tests.unit.application.conftest import (
     FakeUnitOfWork,
     InMemoryIntradayBarRepository,
     make_incomplete_series,
+    make_rated_series,
     make_series,
     make_stock,
 )
@@ -143,6 +146,7 @@ def _build_use_case(
     notifier: Notifier | None = None,
     notify_without_candidates: bool = False,
     repeat_suppression: RepeatSuppressionParameters | None = None,
+    min_turning_points: int = 0,
     dashboard_publisher: DashboardPublisher | None = None,
     bereitschaft: Bereitschaft | None = None,
     kerzenvorrat: Kerzenvorrat | None = None,
@@ -181,6 +185,7 @@ def _build_use_case(
         notifier=notifier,
         notify_without_candidates=notify_without_candidates,
         repeat_suppression=repeat_suppression,
+        min_turning_points=min_turning_points,
         dashboard_publisher=dashboard_publisher,
         bereitschaft=bereitschaft,
         kerzenvorrat=kerzenvorrat,
@@ -1686,6 +1691,159 @@ class TestErgebnismeldung:
         kanal = self._Kanal(fehler=NotifierError("Telegram nicht erreichbar"))
 
         self._lauf(kandidat=True, kanal=kanal)  # darf nicht werfen
+
+
+class TestMeldeschwelle:
+    """ADR 0081: gemeldet wird ab der Schwelle, gespeichert wird jeder."""
+
+    class _Kanal:
+        def __init__(self) -> None:
+            self.gesendet: list[tuple[str, str]] = []
+
+        def send(self, subject: str, body: str) -> None:
+            self.gesendet.append((subject, body))
+
+    @staticmethod
+    def _provider(**serien: CandleSeries) -> FakeMarketDataProvider:
+        return FakeMarketDataProvider(
+            stocks=tuple(make_stock(symbol) for symbol in serien), series_by_symbol=serien
+        )
+
+    def test_unter_der_schwelle_wird_voll_analysiert_aber_nicht_gemeldet(self) -> None:
+        kanal = self._Kanal()
+        use_case, _, _, results_repo, _ = _build_use_case(
+            self._provider(
+                WENIG=make_rated_series(candidate=True, many_points=False),
+                VIEL=make_rated_series(candidate=True, many_points=True),
+            ),
+            notifier=kanal,
+            min_turning_points=3,
+        )
+
+        summary = use_case.execute()
+
+        gespeichert = {o.stock.symbol: o for o in results_repo.added}
+        assert summary.run.candidates_found == 2
+        punkte = {s: o.turning_points.points for s, o in gespeichert.items() if o.turning_points}
+        assert punkte == {"WENIG": 1, "VIEL": 4}
+        wenig = gespeichert["WENIG"]
+        assert wenig.technical is not None
+        assert wenig.earnings is not None
+        assert wenig.recommendation is not None
+        ((betreff, text),) = kanal.gesendet
+        assert "1 Kandidat(en) ab 3 Punkten" in betreff
+        assert "VIEL" in text
+        assert "WENIG" not in text
+        assert "Nur gespeichert, unter 3 Punkten: 1" in text
+
+    def test_nur_kandidaten_unter_der_schwelle_gelten_als_leerer_lauf(self) -> None:
+        serie = make_rated_series(candidate=True, many_points=False)
+        stumm, laut = self._Kanal(), self._Kanal()
+
+        for kanal, auch_leer in ((stumm, False), (laut, True)):
+            use_case, *_ = _build_use_case(
+                self._provider(WENIG=serie),
+                notifier=kanal,
+                notify_without_candidates=auch_leer,
+                min_turning_points=3,
+            )
+            use_case.execute()
+
+        assert stumm.gesendet == []
+        ((betreff, _),) = laut.gesendet
+        assert "0 Kandidat(en) ab 3 Punkten" in betreff
+
+    def test_wer_kein_kandidat_ist_bekommt_keine_punkte(self) -> None:
+        use_case, _, _, results_repo, _ = _build_use_case(
+            self._provider(SYM=make_rated_series(candidate=False, many_points=True))
+        )
+
+        use_case.execute()
+
+        (ergebnis,) = results_repo.added
+        assert ergebnis.turning_points is None
+
+
+class TestNachpruefungUnterDerSperre:
+    """ADR 0081: Ein nicht gemeldeter Kandidat sperrt sich nicht selbst."""
+
+    @staticmethod
+    def _vorgestern(punkte: int) -> StockScreeningOutcome:
+        return StockScreeningOutcome(
+            analysis_run_id=uuid.uuid4(),
+            stock=make_stock("SYM"),
+            result=ScreeningResult(status=ScreeningStatus.CANDIDATE),
+            decision_candle_index=0,
+            evaluated_at=datetime.now(UTC) - timedelta(days=2),
+            signal_rule_version=SIGNAL_RULE_VERSION,
+            turning_points=TurningPointsRating("wende-punkte-1.0", punkte, None, 3),
+        )
+
+    def _lauf(
+        self, frueher: int, serie: CandleSeries | None
+    ) -> tuple[AnalysisRunSummary, FakeEarningsProvider, Kerzenvorrat, list[str]]:
+        provider = FakeMarketDataProvider(
+            stocks=(make_stock("SYM"),),
+            series_by_symbol={"SYM": serie} if serie is not None else {},
+            error_symbols=frozenset() if serie is not None else frozenset({"SYM"}),
+        )
+        earnings_provider = FakeEarningsProvider()
+        vorrat = Kerzenvorrat()
+        use_case, _, runs_repo, results_repo, _ = _build_use_case(
+            provider,
+            earnings_provider,
+            repeat_suppression=RepeatSuppressionParameters(window_days=7),
+            min_turning_points=3,
+            kerzenvorrat=vorrat,
+        )
+        results_repo.added.append(self._vorgestern(frueher))
+        summary = use_case.execute()
+        gespeichert = runs_repo.get(summary.run.id)
+        assert gespeichert is not None
+        assert gespeichert.number_of_stocks == summary.run.number_of_stocks
+        return summary, earnings_provider, vorrat, [o.stock.symbol for o in results_repo.added]
+
+    def test_erreicht_er_jetzt_die_schwelle_wird_er_voll_analysiert(self) -> None:
+        summary, earnings, _, zeilen = self._lauf(
+            1, make_rated_series(candidate=True, many_points=True)
+        )
+
+        (ergebnis,) = summary.outcomes
+        assert ergebnis.belongs_in_notification
+        assert ergebnis.technical is not None
+        assert len(earnings.calls) == 1
+        assert zeilen == ["SYM", "SYM"]
+        assert summary.run.number_of_stocks == 1
+
+    @pytest.mark.parametrize(
+        "kandidat", [pytest.param(True, id="zu wenig Punkte"), pytest.param(False, id="keiner")]
+    )
+    def test_sonst_bleibt_er_gesperrt_und_hinterlaesst_nichts(self, kandidat: bool) -> None:
+        serie = make_rated_series(candidate=kandidat, many_points=not kandidat)
+
+        summary, earnings, vorrat, zeilen = self._lauf(1, serie)
+
+        assert summary.outcomes == () and summary.errors == ()
+        assert summary.run.number_of_stocks == 0
+        assert zeilen == ["SYM"], "keine neue Zeile -- die Sperre verlaengert sich nicht"
+        assert earnings.calls == [], "kein Anbieter wird gefragt"
+        # Der Export zeichnet auch fuer ihn einen Chart (ADR 0072).
+        assert vorrat.hole("SYM") is serie
+
+    def test_ein_gemeldeter_bleibt_vollstaendig_gesperrt(self) -> None:
+        summary, _, vorrat, zeilen = self._lauf(
+            3, make_rated_series(candidate=True, many_points=True)
+        )
+
+        assert summary.outcomes == ()
+        assert zeilen == ["SYM"]
+        assert vorrat.hole("SYM") is None, "nicht einmal die Kerzen werden geladen"
+
+    def test_eine_gescheiterte_nachpruefung_ist_ein_fehler(self) -> None:
+        summary, _, _, _ = self._lauf(1, None)
+
+        assert [f.stock_symbol for f in summary.errors] == ["SYM"]
+        assert summary.run.number_of_stocks == 1
 
 
 class TestGetrennteAgentenPools:

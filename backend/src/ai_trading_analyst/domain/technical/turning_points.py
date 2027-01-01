@@ -1,12 +1,15 @@
-"""Wende-Punkte und Blickformel (ADR 0080).
+"""Wende-Punkte (ADR 0080, ADR 0081).
 
-Beides beschreibt die **Lage** an einer Entscheidungskerze: Wie weit ist der
+Sie beschreiben die **Lage** an einer Entscheidungskerze: Wie weit ist der
 Kurs gefallen, und dreht er? Gerechnet wird nur mit Kerzen bis einschliesslich
 der Entscheidungskerze.
 
-Die Schwellen sind an acht Monaten abgelesen und bewusst Konstanten, keine
-Konfiguration: Der Messplan legt sie vor der Messung fest. Wer sie aendert,
-braucht neue Daten und ein neues ADR.
+Im Tageslauf entscheiden sie allein darueber, ob ein Kandidat in der Meldung
+steht. Ob eine Aktie Kandidat ist, entscheidet weiter ``domain.screening``.
+
+Die Schwellen der Merkmale sind an acht Monaten abgelesen und bewusst
+Konstanten, keine Konfiguration: Der Messplan legt sie vor der Messung fest.
+Wer sie aendert, braucht neue Daten, ein neues ADR und eine neue Version.
 """
 
 from __future__ import annotations
@@ -17,13 +20,19 @@ from itertools import pairwise
 
 from ai_trading_analyst.domain.screening import CandleSeries
 
+from .snapshot import average_true_range
+
+TURNING_POINTS_VERSION = "wende-punkte-1.0"
+"""Steigt, wenn sich ein Merkmal oder seine Schwelle aendert."""
+
+MAX_TURNING_POINTS = 5
+
 ATR_LENGTH = 14
 
 _RSI_TIEF_KERZEN = 12
 _HOCH_KERZEN = 60
 _TIEF_KERZEN = 20
 _EFFIZIENZ_KERZEN = 30
-_KREUZUNG_KERZEN = 6
 
 _RSI_TIEF_UNTER = 35.0
 _RUECKGANG_AB = 7.5
@@ -112,78 +121,47 @@ def _efficiency(series: CandleSeries, index: int) -> float:
     return abs(schluesse[-1] - schluesse[0]) / weg
 
 
+def is_below_threshold(points: int | None, threshold: int | None) -> bool:
+    """Bleibt ein Kandidat mit dieser Punktzahl aus der Meldung (ADR 0081)?
+
+    Die eine Regel fuer Meldung, Wiederholsperre und Dashboard. Eine
+    unbekannte Punktzahl ist keine niedrige, und ohne Schwelle -- Zeilen vor
+    ADR 0081 -- wurde jeder Kandidat gemeldet.
+    """
+    return points is not None and threshold is not None and points < threshold
+
+
 @dataclass(frozen=True, slots=True)
-class _Gewicht:
-    mittel: float
-    streuung: float
-    gewicht: float
+class TurningPointsRating:
+    """Die Punkte eines Kandidaten, wie ein Lauf sie festgehalten hat.
 
-    def beitrag(self, wert: float) -> float:
-        abstand = (wert - self.mittel) / self.streuung
-        return self.gewicht * max(-_GRENZE, min(_GRENZE, abstand))
-
-
-_GRENZE = 3.0
-_KONSTANTE = -0.8041
-_RSI_VORSPRUNG = _Gewicht(7.2724, 6.7426, 0.7827)
-_RSI_TIEF = _Gewicht(37.5555, 6.8489, -0.4245)
-_DAUER_UNTEN = _Gewicht(19.1437, 19.8096, 0.1765)
-_ABSTAND_EMA20 = _Gewicht(0.5337, 0.6555, 1.0841)
-_PLATZ = _Gewicht(4.7830, 2.9611, 0.3402)
-_EFFIZIENZ = _Gewicht(0.1223, 0.0889, 0.5148)
-
-
-def look_score(
-    series: CandleSeries,
-    atr: Sequence[float | None],
-    index: int,
-    turning_points: TurningPoints,
-) -> float | None:
-    """Bildet die Ja-/Nein-Urteile des Projektinhabers nach (ADR 0080, Anhang).
-
-    Hoeher heisst: Das Bild aehnelt denen, zu denen er "ja" gesagt hat. Es ist
-    **keine** Wahrscheinlichkeit fuer einen gelungenen Trade -- angepasst
-    wurde die Formel an Urteile, nicht an Ausgaenge.
+    ``points`` steht neben den Merkmalen, obwohl es aus ihnen folgt: Beim
+    Lesen gilt die gespeicherte Zahl und nicht, was die Schwellen von heute
+    aus den alten Merkmalen machten.
     """
-    spanne = atr[index]
-    ema20 = series.indicator(index).ema20
-    dauer = _duration_below(series, index)
-    if spanne is None or ema20 is None or dauer is None:
-        return None
-    return (
-        _KONSTANTE
-        + _RSI_VORSPRUNG.beitrag(turning_points.rsi_lead)
-        + _RSI_TIEF.beitrag(turning_points.lowest_rsi)
-        + _DAUER_UNTEN.beitrag(float(dauer))
-        + _ABSTAND_EMA20.beitrag((series.candle(index).close - ema20) / spanne)
-        + _PLATZ.beitrag(turning_points.room_atr)
-        + _EFFIZIENZ.beitrag(turning_points.efficiency)
+
+    version: str
+    points: int | None
+    """``None``, wenn ein Merkmal fehlt -- unbekannt, nicht null."""
+    features: TurningPoints | None
+    notification_threshold: int
+    """Die Meldeschwelle dieses Laufs."""
+
+    @property
+    def below_threshold(self) -> bool:
+        return is_below_threshold(self.points, self.notification_threshold)
+
+
+def rate_turning_points(
+    series: CandleSeries, index: int, *, notification_threshold: int
+) -> TurningPointsRating:
+    """Die Punkte an ``index``, gemessen an der Meldeschwelle des Laufs."""
+    merkmale = turning_points_at(
+        series, average_true_range(series.candles, ATR_LENGTH), index
     )
-
-
-def _below(series: CandleSeries, index: int) -> bool | None:
-    werte = series.indicator(index)
-    if werte.ema5 is None or werte.ema20 is None:
-        return None
-    return werte.ema5 <= werte.ema20
-
-
-def _duration_below(series: CandleSeries, index: int) -> int | None:
-    """Laenge der letzten Phase mit EMA 5 unter EMA 20, in Kerzen.
-
-    Null, wenn der EMA 5 schon laenger als sechs Kerzen darueber liegt.
-    """
-    ende: int | None = None
-    for i in range(index, index - _KREUZUNG_KERZEN - 1, -1):
-        darunter = _below(series, i) if i >= 0 else None
-        if darunter is None:
-            return None
-        if darunter:
-            ende = i
-            break
-    if ende is None:
-        return 0
-    dauer = 0
-    while ende - dauer >= 0 and _below(series, ende - dauer):
-        dauer += 1
-    return dauer
+    return TurningPointsRating(
+        version=TURNING_POINTS_VERSION,
+        points=merkmale.points if merkmale is not None else None,
+        features=merkmale,
+        notification_threshold=notification_threshold,
+    )

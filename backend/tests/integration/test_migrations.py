@@ -526,3 +526,18 @@ def test_die_episodentabelle_traegt_ihre_spalten_und_indizes(engine: Engine) -> 
     } <= indizes
     sperrindex = {index["name"] for index in inspector.get_indexes("screening_results")}
     assert "ix_screening_results_status_evaluated" in sperrindex
+
+
+def test_die_wende_punkte_tragen_ihre_spalten(engine: Engine) -> None:
+    """ADR 0081. Alle vier lassen NULL zu: Zeilen von vorher haben keine."""
+    spalten = {
+        spalte["name"]: spalte["nullable"]
+        for spalte in inspect(engine).get_columns("screening_results")
+        if spalte["name"].startswith("turning_points")
+    }
+    assert spalten == {
+        "turning_points": True,
+        "turning_points_threshold": True,
+        "turning_points_version": True,
+        "turning_points_features": True,
+    }

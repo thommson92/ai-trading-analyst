@@ -16,6 +16,7 @@ import { Empfehlungsbadge } from './Empfehlungsbadge';
 import { PutVorschlag } from './PutVorschlag';
 import { ScoreAnzeige } from './ScoreAnzeige';
 import { Signalbuchstaben } from './Signalbuchstaben';
+import { Wendepunkte } from './Wendepunkte';
 
 export function Kandidatenkarte({ bericht }: { bericht: ReportSummary }): ReactNode {
   return (
@@ -45,6 +46,11 @@ export function Kandidatenkarte({ bericht }: { bericht: ReportSummary }): ReactN
       </div>
       <div className="kandidatenkarte-reihe kandidatenkarte-zweite">
         <Empfehlungsbadge stufe={bericht.recommendation} />
+        <Wendepunkte
+          punkte={bericht.turning_points}
+          schwelle={bericht.notification_threshold}
+          darunter={bericht.below_threshold}
+        />
         <ScoreAnzeige label="Swing" wert={bericht.swing_score} />
         <ScoreAnzeige label="Investment" wert={bericht.investment_score} />
         <Signalbuchstaben buchstaben={bericht.signal_letters} />

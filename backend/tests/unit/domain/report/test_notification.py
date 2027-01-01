@@ -42,6 +42,7 @@ from ai_trading_analyst.domain.technical import (
     FalseSignalRisk,
     TechnicalAssessment,
     TechnicalAssessmentStatus,
+    TurningPointsRating,
 )
 from tests.unit.domain.report.conftest import (
     JETZT,
@@ -124,6 +125,7 @@ def kandidat(
     investment: float | None,
     voll: bool = False,
     options: OptionsAnalysis | None = None,
+    punkte: int | None = 3,
 ) -> StockScreeningOutcome:
     """Ein Kandidat mit Scores und der Stufe, die sich daraus ergibt.
 
@@ -150,6 +152,7 @@ def kandidat(
         zusatz["options"] = options
     return make_outcome(
         stock=Stock(id=uuid.uuid5(uuid.NAMESPACE_DNS, symbol), symbol=symbol, exchange="NASDAQ"),
+        turning_points=TurningPointsRating("wende-punkte-1.0", punkte, None, 3),
         swing_score=swing_score,
         investment_score=investment_score,
         recommendation=derive_recommendation(
@@ -534,3 +537,61 @@ class TestDashboardLink:
         summary = zusammenfassung(make_outcome())
         _, text = render_notification(summary, timezone=_NY, dashboard_url="https://w.k.workers.dev/")
         assert f"https://w.k.workers.dev/laeufe/?id={summary.run.id}" in text
+
+
+class TestMeldeschwelle:
+    """ADR 0081: Gemeldet wird ab der Schwelle, der Rest steht als Zahl da."""
+
+    def test_kandidaten_unter_der_schwelle_stehen_nur_als_zahl_vor_den_bloecken(self) -> None:
+        betreff, text = render_notification(
+            zusammenfassung(
+                kandidat("GENUG", swing=5.0, investment=5.0, punkte=3),
+                kandidat("KNAPP", swing=9.0, investment=9.0, punkte=2),
+                kandidat("NULL", swing=9.0, investment=9.0, punkte=0),
+            ),
+            timezone=_NY,
+            dashboard_url="https://w.k.workers.dev/",
+            min_turning_points=3,
+        )
+
+        assert betreff.endswith("1 Kandidat(en) ab 3 Punkten")
+        assert "KNAPP" not in text and "NULL" not in text
+        link, rest, block, _ = text.split("\n\n")
+        assert link.startswith("Dashboard:")
+        assert rest == "Nur gespeichert, unter 3 Punkten: 2"
+        assert block.startswith("GENUG -- WATCH -- 3/5 Punkte -- 2/5 Signale")
+
+    def test_eine_unbekannte_punktzahl_wird_gemeldet_und_so_genannt(self) -> None:
+        _, text = render_notification(
+            zusammenfassung(kandidat("NEU", swing=5.0, investment=5.0, punkte=None)),
+            timezone=_NY,
+            min_turning_points=3,
+        )
+
+        assert "NEU -- WATCH -- Punkte unbekannt" in text
+
+    def test_ohne_gemeldeten_kandidaten_nennt_der_text_die_gespeicherten(self) -> None:
+        betreff, text = render_notification(
+            zusammenfassung(kandidat("KNAPP", swing=5.0, investment=5.0, punkte=2), aktien=150),
+            timezone=_NY,
+            min_turning_points=3,
+        )
+
+        assert "0 Kandidat(en) ab 3 Punkten" in betreff
+        assert text == (
+            "Nur gespeichert, unter 3 Punkten: 1\n\n"
+            "Der Lauf ueber 150 Aktien fand keinen Kandidaten ab 3 Punkten."
+        )
+
+    def test_mehr_punkte_ruecken_nicht_nach_oben(self) -> None:
+        """Belegt ist die Schwelle, keine Rangfolge (ADR 0080)."""
+        _, text = render_notification(
+            zusammenfassung(
+                kandidat("FUENF", swing=5.0, investment=5.0, punkte=5),
+                kandidat("DREI", swing=7.0, investment=5.0, punkte=3),
+            ),
+            timezone=_NY,
+            min_turning_points=3,
+        )
+
+        assert text.index("DREI") < text.index("FUENF")

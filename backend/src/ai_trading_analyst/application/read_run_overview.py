@@ -110,8 +110,13 @@ class ReadRunOverviewUseCase:
     def _gesperrte(
         self, uow: UnitOfWork, run: AnalysisRun
     ) -> tuple[tuple[SuppressedSymbol, ...], int | None]:
-        """Dieselbe Rechnung wie ``RunAnalysisUseCase._ohne_kuerzlich_analysierte``,
-        nur mit dem Startzeitpunkt des Laufs statt mit jetzt."""
+        """Dieselbe Rechnung wie ``RunAnalysisUseCase._ohne_kuerzlich_gemeldete``,
+        nur mit dem Startzeitpunkt des Laufs statt mit jetzt.
+
+        Ein Symbol unter der Meldeschwelle, das der Lauf nachgeprueft hat
+        (ADR 0081), ist gesperrt geblieben, solange es keine Zeile hat --
+        ausser die Nachpruefung ist gescheitert. Dann steht es unter den
+        Fehlern und wurde nicht uebersprungen."""
         if self._repeat_suppression is None:
             return (), None
         start = run.started_at.astimezone(ZoneInfo(self._market_timezone))
@@ -125,6 +130,7 @@ class ReadRunOverviewUseCase:
             # Screening, oder noch unterwegs -- hat nichts uebersprungen. Die
             # Rechnung ergaebe sonst: alles im Fenster.
             return (), None
+        gescheitert = {f.stock_symbol for f in uow.processing_errors.list_for_run(run.id)}
         anker = uow.screening_results.latest_candidate_analyses(since=seit, until=bis)
         gesperrt = tuple(
             SuppressedSymbol(
@@ -133,6 +139,6 @@ class ReadRunOverviewUseCase:
                 blocking_evaluated_at=eintrag.evaluated_at,
             )
             for symbol, eintrag in sorted(anker.items())
-            if symbol not in bewertet
+            if symbol not in bewertet and symbol not in gescheitert
         )
         return gesperrt, self._repeat_suppression.window_days

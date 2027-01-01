@@ -61,6 +61,13 @@ function spalten(
       render: (a) => <Signalbuchstaben buchstaben={a.last_report?.signal_letters ?? null} />,
     },
     {
+      schluessel: 'punkte',
+      titel: 'Punkte',
+      zahl: true,
+      render: (a) => a.last_report?.turning_points ?? '–',
+      sortWert: (a) => a.last_report?.turning_points,
+    },
+    {
       schluessel: 'berichte',
       titel: 'Berichte',
       zahl: true,

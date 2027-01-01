@@ -106,5 +106,6 @@ nachgezogen.
 
 [ADR 0081](0081-meldung-ab-drei-wendepunkten.md) meldet nur noch Kandidaten ab drei
 Wende-Punkten, nennt die Punktzahl im Kopf jedes Blocks und die Zahl der nur
-gespeicherten Kandidaten vor den Blöcken. Die übrigen Festlegungen gelten
-unverändert.
+gespeicherten Kandidaten vor den Blöcken. Die Blöcke sind dadurch länger; neu
+gemessen passen **21** volle und **62** kurze in eine Meldung. Die übrigen
+Festlegungen gelten unverändert.

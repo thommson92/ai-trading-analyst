@@ -20,6 +20,9 @@ const VOLL: ReportSummary = {
   close: 176.4,
   decision_candle_at: '2026-09-17T17:30:00+00:00',
   signal_letters: 'ABE',
+  turning_points: 4,
+  notification_threshold: 3,
+  below_threshold: false,
   false_signal_risk: 'HIGH',
   earnings_status: 'UNKNOWN',
   earnings_next_date: null,
@@ -51,6 +54,26 @@ describe('Die Kandidatenkarte', () => {
     expect(screen.getAllByText('–').length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Signale ABE')).toBeTruthy();
     expect(screen.getByText(/Fehlsignalrisiko hoch/)).toBeTruthy();
+  });
+
+  it('nennt die Wende-Punkte, auch eine unbekannte Zahl', () => {
+    const { rerender } = render(<Kandidatenkarte bericht={VOLL} />);
+    expect(screen.getByText('4 Punkte')).toBeTruthy();
+
+    rerender(<Kandidatenkarte bericht={{ ...VOLL, turning_points: 0, below_threshold: true }} />);
+    expect(screen.getByText('0 Punkte')).toBeTruthy();
+
+    rerender(<Kandidatenkarte bericht={{ ...VOLL, turning_points: null }} />);
+    expect(screen.getByText('Punkte unbekannt')).toBeTruthy();
+  });
+
+  it('schweigt zu den Punkten bei Berichten von vor der Meldeschwelle', () => {
+    render(
+      <Kandidatenkarte
+        bericht={{ ...VOLL, turning_points: null, notification_threshold: null }}
+      />,
+    );
+    expect(screen.queryByText(/Punkte/)).toBeNull();
   });
 
   it('sagt ohne Optionsdaten, dass keine da sind -- nicht nichts', () => {

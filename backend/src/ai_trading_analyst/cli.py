@@ -4143,6 +4143,7 @@ def command_dispatch(args: argparse.Namespace) -> int:
             # Nur im Tageslauf: Ein manueller 'screen' kennt keine Sperre --
             # dort entscheidet der Mensch, was er sehen will (ADR 0054).
             repeat_suppression=build_repeat_suppression_params(config),
+            min_turning_points=config.notifications.min_turning_points,
             # Der Snapshot fuer das Dashboard ausserhalb des Servers
             # (ADR 0060). Ausgeliefert ist er abgeschaltet und damit ``None``.
             dashboard_publisher=dashboard_publisher,
@@ -4164,16 +4165,23 @@ def command_dispatch(args: argparse.Namespace) -> int:
             export_zeitgrenze=config.dashboard_export.step_timeout_seconds,
         ).execute()
         kandidaten = [
-            ergebnis.stock.symbol
+            ergebnis
             for ergebnis in zusammenfassung.outcomes
             if ergebnis.result.status is ScreeningStatus.CANDIDATE
         ]
+        gemeldet = [k.stock.symbol for k in kandidaten if k.belongs_in_notification]
+        nur_gespeichert = [k.stock.symbol for k in kandidaten if not k.belongs_in_notification]
         print(
             f"Analyse-Lauf {zusammenfassung.run.id}: {len(zusammenfassung.outcomes)} Aktien, "
             f"{len(kandidaten)} Kandidaten, {len(zusammenfassung.errors)} Fehler"
         )
-        if kandidaten:
-            print(f"Kandidaten: {', '.join(kandidaten)}")
+        if gemeldet:
+            print(f"Kandidaten: {', '.join(gemeldet)}")
+        if nur_gespeichert:
+            print(
+                f"Unter {config.notifications.min_turning_points} Wende-Punkten, "
+                f"nur gespeichert: {', '.join(nur_gespeichert)}"
+            )
 
         require_complete_enough(zusammenfassung, config.scheduler.minimum_completion_ratio)
 
