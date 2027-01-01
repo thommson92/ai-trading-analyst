@@ -279,12 +279,17 @@ class MeasurePutsUseCase:
         return beobachtungen, ohne_trade
 
     def _vix_before(self, series: CandleSeries, index: int) -> VolatilityIndexReading | None:
-        """Entschieden wird an der ersten Tageskerze. Die Kerze davor gehoert
-        also zum letzten Handelstag, und dessen Schlussstand war bekannt."""
+        """Entschieden wird an der ersten Tageskerze, die Kerze davor gehoert
+        also zum letzten Handelstag. Nennen Aktie und VIX verschiedene Vortage,
+        fehlt in einer der beiden Reihen ein Tag, und der Stand ist unbekannt."""
         if self._vix is None:
             return None
-        vortag = series.candle(index - 1).timestamp.astimezone(self._zeitzone).date()
-        return self._vix.on(vortag)
+        einstieg, vortag = (
+            series.candle(i).timestamp.astimezone(self._zeitzone).date()
+            for i in (index, index - 1)
+        )
+        stand = self._vix.before(einstieg)
+        return stand if stand is not None and stand.day == vortag else None
 
     def _simulate(self, series: CandleSeries, index: int) -> OptionTrade | None:
         """Der Put-Verkauf auf dem Ausschnitt, den er braucht.

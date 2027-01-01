@@ -1895,7 +1895,8 @@ class TestMeasurePutsKommando:
         ordner.mkdir()
         for name, ziel in (("synthetic-trend", "aaa"), ("synthetic-trend", "spy")):
             shutil.copy(self.BARS / f"{name}.bars.csv", ordner / f"{ziel}.bars.csv")
-        tage = (date(2020, 1, 1) + timedelta(days=i) for i in range(4000))
+        kurszeilen = (ordner / "aaa.bars.csv").read_text(encoding="utf-8").splitlines()[1:]
+        tage = sorted({zeile[:10] for zeile in kurszeilen})
         (ordner / "VIX.daily.csv").write_text(
             "\n".join(["date,close", *(f"{tag},17.5" for tag in tage)]), encoding="utf-8"
         )
@@ -1918,7 +1919,7 @@ class TestMeasurePutsKommando:
         assert {zeile["symbol"] for zeile in zeilen} == {"AAA"}
         assert zeilen[-1]["punkte"] in {"0", "1", "2", "3", "4", "5"}
         assert zeilen[-1]["markt_trend_40"] == zeilen[-1]["aktie_trend_40"] != ""
-        assert "VIX: vorhanden" in bericht
+        assert "VIX: vorhanden, bei 0 Einstiegen unbekannt" in bericht
         assert (zeilen[-1]["vix"], zeilen[-1]["vix_rang"]) == ("17.5", "0.0")
 
     def test_eine_kaputte_vix_datei_bricht_sofort_ab(

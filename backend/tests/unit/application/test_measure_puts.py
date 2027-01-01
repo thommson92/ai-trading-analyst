@@ -218,6 +218,31 @@ def test_der_vix_stammt_vom_handelstag_vor_dem_einstieg(reihe: CandleSeries) -> 
         assert b.vix.level == staende[b.trade.entry_date] - 1
 
 
+def test_fehlt_ein_handelstag_ist_der_vix_unbekannt(reihe: CandleSeries) -> None:
+    """Die Kerzenbildung meldet einen ganz fehlenden Tag nicht. Der Stand von
+    vorgestern darf deshalb nicht als der von gestern durchgehen -- und ein
+    verkuerzter Vortag mit nur einer Kerze ist kein fehlender."""
+    tage = sorted({kerze.timestamp.date() for kerze in reihe.candles})
+    vix = VolatilityIndex(dict.fromkeys(tage, 15.0))
+    ganz, halb = tage[200], tage[220]
+    behalten = [
+        i
+        for i, kerze in enumerate(reihe.candles)
+        if kerze.timestamp.date() != ganz
+        and not (kerze.timestamp.date() == halb and kerze.daily_candle_index == 2)
+    ]
+    gekuerzt = CandleSeries(
+        tuple(reihe.candles[i] for i in behalten), tuple(reihe.indicators[i] for i in behalten)
+    )
+
+    ergebnis = MeasurePutsUseCase(
+        Anbieter({"AAA": gekuerzt}), REGEL, OPTIONEN, NEW_YORK, vix
+    ).execute()
+
+    assert [b.trade.entry_date for b in ergebnis.observations if b.vix is None] == [tage[201]]
+    assert tage[221] in {b.trade.entry_date for b in ergebnis.observations}
+
+
 def test_nur_die_annahmen_des_messplans_entscheiden(reihe: CandleSeries) -> None:
     gegenprobe = MeasurePutsUseCase(
         Anbieter({"AAA": reihe}), REGEL, replace(OPTIONEN, volatility_uplift=1.3), NEW_YORK

@@ -155,8 +155,8 @@ leer. Die Hauptfragen brauchen ihn nicht.
 ### 6. Datenweg
 
 Auf dem Server laufen die vorhandenen Kommandos `deepen-history` für `SPY` und
-`export-bars`, dazu einmalig das Skript `scripts/vix_export.py`. Es stellt eine
-einzige Anfrage an IBKR, schreibt eine Datei und berührt weder Datenbank noch
+`export-bars`, dazu einmalig das Skript `scripts/vix_export.py`. Es ruft
+einmal Kurse bei IBKR ab, schreibt eine Datei und berührt weder Datenbank noch
 Installation. Gerechnet wird mit dem neuen Kommando `measure-puts` auf den
 exportierten Dateien. Es öffnet keine Datenbank und keine Verbindung zur TWS
 und verändert keinen Bestand.
@@ -193,7 +193,8 @@ der Messung nicht nachgezogen; geänderte Schwellen brauchen neue Daten.
   Quelle freigegeben (ADR 0014). Ob das Konto die Daten des Index enthält, zeigt
   erst der Abruf.
 - **Der VIX ersetzt den Volatilitätsaufschlag nicht.** ADR 0058, Festlegung 2,
-  hat ihn dafür abgelehnt, und dabei bleibt es. Hier beschreibt er nur die Lage
+  hat ihn dafür abgelehnt, auch weil er eine neue Datenquelle wäre, und dabei
+  bleibt es. Über IBKR ist er hier keine. Hier beschreibt er nur die Lage
   am Markt und verändert weder Strike noch Prämie.
 - **Rechnen außerhalb des Servers:** Der Server läuft auf `main` und trägt den
   Tageslauf. Für eine Messung wird dort kein ungeprüfter Zweig ausgecheckt.

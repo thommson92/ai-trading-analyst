@@ -115,22 +115,24 @@ def _rang_im_vorjahr(werte: Sequence[float | None]) -> list[float | None]:
 class VolatilityIndexReading:
     """Schlussstand des VIX an einem Tag."""
 
+    day: date
     level: float
     percentile: float | None
     """Anteil der 252 Handelstage davor mit niedrigerem Stand, 0 bis 1."""
 
 
 class VolatilityIndex:
-    """Die Tagesschluesse des VIX, abrufbar je Tag."""
+    """Die Tagesschluesse des VIX."""
 
     def __init__(self, closes: Mapping[date, float]) -> None:
-        tage = sorted(closes)
-        raenge = _rang_im_vorjahr([closes[tag] for tag in tage])
-        self._staende = {
-            tag: VolatilityIndexReading(closes[tag], rang)
-            for tag, rang in zip(tage, raenge, strict=True)
-        }
+        self._tage = sorted(closes)
+        raenge = _rang_im_vorjahr([closes[tag] for tag in self._tage])
+        self._staende = [
+            VolatilityIndexReading(tag, closes[tag], rang)
+            for tag, rang in zip(self._tage, raenge, strict=True)
+        ]
 
-    def on(self, day: date) -> VolatilityIndexReading | None:
-        """Nur der Stand dieses Tages. Fehlt er, ist er unbekannt."""
-        return self._staende.get(day)
+    def before(self, day: date) -> VolatilityIndexReading | None:
+        """Der letzte Stand **vor** diesem Tag, nie der des Tages selbst."""
+        position = bisect_left(self._tage, day) - 1
+        return self._staende[position] if position >= 0 else None

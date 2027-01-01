@@ -1,6 +1,6 @@
 """Holt die VIX-Tagesschluesse der letzten sieben Jahre von IBKR (ADR 0080).
 
-Stellt eine einzige Anfrage und schreibt ``VIX.daily.csv`` in den angegebenen
+Ruft einmal Kurse ab und schreibt ``VIX.daily.csv`` in den angegebenen
 Ordner. Liest nur: keine Datenbank, keine Orders, kein Bestand.
 
 Bewusst ohne weitere Dateien des Repositorys: Der Server laeuft auf ``main``,
@@ -25,15 +25,24 @@ def main(ordner: Path) -> str | None:
     """Liefert den Grund, falls keine Datei entstand."""
     # ``ib_async`` verlangt schon beim Import einen Event-Loop.
     asyncio.set_event_loop(asyncio.new_event_loop())
-    from ib_async import IB, Index
+    from ib_async import IB, Index, StartupFetchNONE
 
     # Kontodaten stehen dort in gewoehnlichen Meldungen; Warnungen bleiben.
     logging.getLogger("ib_async").setLevel(logging.WARNING)
 
     ibkr = load_config().config.market_data.ibkr
     ib: Any = IB()  # type: ignore[no-untyped-call]
-    # Eigene Client-ID: Ein laufender Abruf der Anwendung bleibt unberuehrt.
-    ib.connect(ibkr.host, ibkr.port, clientId=ibkr.client_id + 1, timeout=30, readonly=True)
+    ib.connect(
+        ibkr.host,
+        ibkr.port,
+        # Eigene Client-ID: Ein laufender Abruf der Anwendung bleibt unberuehrt.
+        clientId=ibkr.client_id + 1,
+        timeout=30,
+        readonly=True,
+        # Ohne Kontostaende: Bleibt deren Antwort aus, schreibt ``ib_async`` die
+        # Kontonummer in eine Fehlermeldung, an jeder Protokollstufe vorbei.
+        fetchFields=StartupFetchNONE,
+    )
     try:
         bars = ib.reqHistoricalData(
             Index("VIX", "CBOE", "USD"),
@@ -59,4 +68,6 @@ def main(ordner: Path) -> str | None:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 2 or not Path(sys.argv[1]).is_dir():
+        sys.exit("Aufruf: vix_export.py <vorhandener Exportordner>")
     sys.exit(main(Path(sys.argv[1])))

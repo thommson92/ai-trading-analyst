@@ -9,6 +9,7 @@ from ai_trading_analyst.domain.backtesting.market_context import (
     NO_CONTEXT,
     ContextSeries,
     VolatilityIndex,
+    VolatilityIndexReading,
 )
 from ai_trading_analyst.domain.screening import Candle, CandleSeries, IndicatorValues
 
@@ -110,8 +111,8 @@ class TestVix:
         """Ein Ausreisser am Anfang faellt am 253. Tag aus dem Fenster."""
         index = self._index([90.0, *[10.0] * 189, *[30.0] * 63, 20.0, 20.0])
 
-        vorletzter = index.on(self.BEGINN + timedelta(days=253))
-        letzter = index.on(self.BEGINN + timedelta(days=254))
+        vorletzter = index.before(self.BEGINN + timedelta(days=254))
+        letzter = index.before(self.BEGINN + timedelta(days=255))
 
         assert vorletzter is not None and letzter is not None
         assert vorletzter.level == 20.0
@@ -119,12 +120,15 @@ class TestVix:
         assert letzter.percentile == 188 / 252
 
     def test_ohne_volles_vergleichsjahr_gibt_es_nur_den_stand(self) -> None:
-        stand = self._index([15.0] * 252).on(self.BEGINN + timedelta(days=251))
+        stand = self._index([15.0] * 252).before(self.BEGINN + timedelta(days=252))
 
         assert stand is not None
         assert stand.level == 15.0 and stand.percentile is None
 
-    def test_ein_fehlender_tag_bekommt_keinen_nachbarwert(self) -> None:
+    def test_der_stand_des_tages_selbst_zaehlt_nie(self) -> None:
         index = VolatilityIndex({date(2023, 1, 2): 15.0, date(2023, 1, 4): 16.0})
 
-        assert index.on(date(2023, 1, 3)) is None
+        vom_zweiten = VolatilityIndexReading(date(2023, 1, 2), 15.0, None)
+        assert index.before(date(2023, 1, 2)) is None
+        assert index.before(date(2023, 1, 3)) == vom_zweiten
+        assert index.before(date(2023, 1, 4)) == vom_zweiten

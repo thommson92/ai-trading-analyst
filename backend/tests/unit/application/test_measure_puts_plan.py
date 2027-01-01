@@ -231,10 +231,10 @@ class TestNebenfragen:
         """Hoher Stand und hoher Rang fallen auseinander, wenn der VIX lange
         hoch war -- deshalb gibt es beide Fragen."""
         lagen = {
-            VolatilityIndexReading(20.0, 0.05): 1,
-            VolatilityIndexReading(19.9, 0.90): 2,
-            VolatilityIndexReading(35.0, 0.50): 4,
-            VolatilityIndexReading(12.0, None): 8,
+            VolatilityIndexReading(NEU, 20.0, 0.05): 1,
+            VolatilityIndexReading(NEU, 19.9, 0.90): 2,
+            VolatilityIndexReading(NEU, 35.0, 0.50): 4,
+            VolatilityIndexReading(NEU, 12.0, None): 8,
             None: 16,
         }
         fragen = seite(
@@ -248,6 +248,11 @@ class TestNebenfragen:
         assert groessen(fragen["VIX: aussergewoehnlich hoch"]) == (2, 1 + 4)
         assert groessen(fragen["VIX: nicht zu ruhig"]) == (2 + 4, 1)
         assert groessen(fragen["VIX: Stand"]) == (1 + 4, 2 + 8)
+        assert {(f.label_a, f.label_b) for f in fragen.values() if "VIX" in f.label} == {
+            ("ab 90%-Rang", "darunter"),
+            ("ab 10%-Rang", "darunter"),
+            ("ab 20", "darunter"),
+        }
 
     def test_die_marktbreite_zaehlt_alle_aktien_nicht_nur_kandidaten(self) -> None:
         def aktie(darueber: bool, tag: date, erster: bool = False) -> PutObservation:

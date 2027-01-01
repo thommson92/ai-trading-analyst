@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import runpy
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta
@@ -13,9 +14,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from ai_trading_analyst.config.loader import load_config
 from ai_trading_analyst.infrastructure.bar_files import read_vix_file
 
 SKRIPT = Path(__file__).resolve().parents[3] / "scripts" / "vix_export.py"
+TWS = load_config().config.market_data.ibkr
 HEUTE = datetime.now(ZoneInfo("America/New_York")).date()
 
 
@@ -41,14 +44,29 @@ def starte(
 
     class FakeIB:
         def connect(self, host: str, port: int, **optionen: Any) -> None:
-            assert optionen["readonly"] is True
+            assert (host, port) == (TWS.host, TWS.port)
+            assert optionen == {
+                # Die ID der Anwendung wuerde den Tageslauf verdraengen.
+                "clientId": TWS.client_id + 1,
+                "timeout": 30,
+                "readonly": True,
+                # Sonst kann die Kontonummer in einer Fehlermeldung stehen.
+                "fetchFields": ib_async.StartupFetchNONE,
+            }
+            assert logging.getLogger("ib_async").level == logging.WARNING
             aufrufe.append("connect")
 
         def reqHistoricalData(  # noqa: N802
             self, contract: Any, **anfrage: Any
         ) -> list[Any]:
-            assert (contract.secType, contract.symbol) == ("IND", "VIX")
-            assert (anfrage["durationStr"], anfrage["barSizeSetting"]) == ("7 Y", "1 day")
+            assert contract == ib_async.Index("VIX", "CBOE", "USD")
+            assert anfrage == {
+                "endDateTime": "",
+                "durationStr": "7 Y",
+                "barSizeSetting": "1 day",
+                "whatToShow": "TRADES",
+                "useRTH": True,
+            }
             aufrufe.append("anfrage")
             return bars
 

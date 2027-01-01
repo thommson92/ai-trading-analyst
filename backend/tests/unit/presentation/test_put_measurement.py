@@ -46,7 +46,8 @@ def test_der_kopf_nennt_annahmen_versionen_und_ausfaelle(messung: PutMeasurement
     for angabe in (
         "g1-pruefvorlage-", "optionsbacktest-v", "aufschlag 1.15", "MODELLIERT",
         "05.03.2022 bis 13.04.2025", "Ausgeschlossen: APH", "XYZ -- lueckenhaft",
-        "S&P 500 (SPY): FEHLT", "VIX: vorhanden", "05.03.2024  100.00 -> 50.00",
+        "S&P 500 (SPY): FEHLT", "VIX: vorhanden, bei 320 Einstiegen unbekannt",
+        "05.03.2024  100.00 -> 50.00",
     ):
         assert angabe in kopf
 

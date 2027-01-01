@@ -85,6 +85,7 @@ def test_ohne_vix_datei_gibt_es_keinen_ersatz(tmp_path: Path) -> None:
     ("inhalt", "meldung"),
     [
         pytest.param("", "Kopfzeile", id="leer"),
+        pytest.param("date,close\n", "keinen einzigen Tag", id="nur Kopfzeile"),
         pytest.param("DATE,OPEN,HIGH,LOW,CLOSE\n", "Kopfzeile", id="fremdes Format"),
         pytest.param("date,close\n2026-01-05,14.5\n2026-01", "Zeile 3", id="abgeschnitten"),
         pytest.param("date,close\n01/05/2026,14.5\n", "Zeile 2", id="anderes Datum"),

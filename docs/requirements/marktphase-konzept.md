@@ -159,7 +159,7 @@ Eine mögliche Ampel, zum Diskutieren und nicht gemessen:
 | Gelb | Breite ab 60 % **oder** S&P 500 unter seinem 200-Tage-Schnitt |
 | Rot | beides |
 
-Ob und wie der VIX in die Ampel eingeht, entscheidet die Messung. Für die Anzeige
+Ob und wie der VIX in die Ampel eingeht, wird nach der Messung entschieden. Für die Anzeige
 im Tageslauf braucht er eine dauerhafte Quelle und ein eigenes ADR.
 
 ## Entschieden am 2027-01-01

@@ -52,6 +52,7 @@ def render_measurement(messung: PutMeasurement) -> str:
 def _grundlage(messung: PutMeasurement) -> list[str]:
     annahmen = messung.options_params
     einstiege = [b.trade.entry_date for b in messung.observations]
+    ohne_vix = sum(b.vix is None for b in messung.observations)
     zeilen = [
         f"=== Wende-Punkte (ADR 0080): {messung.stocks} Aktien, "
         f"{len(messung.observations)} simulierte Put-Verkaeufe ===",
@@ -65,7 +66,8 @@ def _grundlage(messung: PutMeasurement) -> list[str]:
         f"Entscheidungspunkte ohne simulierten Trade: {messung.without_trade}",
         f"Ausgeschlossen: {', '.join(messung.excluded) or 'keine'}",
         f"S&P 500 (SPY): {_vorhanden(messung.market_available)}",
-        f"VIX: {_vorhanden(messung.vix_available)}",
+        f"VIX: {_vorhanden(messung.vix_available)}"
+        + (f", bei {ohne_vix} Einstiegen unbekannt" if messung.vix_available else ""),
     ]
     zeilen.extend(
         f"Nicht auswertbar: {symbol} -- {grund}" for symbol, grund in messung.failed.items()

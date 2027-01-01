@@ -60,6 +60,8 @@ def read_vix_file(directory: Path) -> dict[date, float] | None:
             schluesse[date.fromisoformat(tag)] = float(schluss)
         except ValueError as error:
             raise BarFileError(f"{path.name}, Zeile {nummer}: {error}") from error
+    if not schluesse:
+        raise BarFileError(f"{path.name} enthaelt keinen einzigen Tag")
     return schluesse
 
 
