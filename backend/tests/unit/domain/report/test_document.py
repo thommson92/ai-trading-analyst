@@ -36,7 +36,12 @@ from ai_trading_analyst.domain.scoring import (
     ScoreResult,
     ScoreStatus,
 )
-from ai_trading_analyst.domain.technical import TechnicalAssessment, TechnicalAssessmentStatus
+from ai_trading_analyst.domain.technical import (
+    TechnicalAssessment,
+    TechnicalAssessmentStatus,
+    TurningPoints,
+    TurningPointsRating,
+)
 from tests.unit.domain.report.conftest import (
     JETZT,
     make_analysts,
@@ -236,6 +241,35 @@ class TestInhalte:
         inhalt = vollstaendig()["abschnitte"][ReportSection.FUNDAMENTALE_BEWERTUNG.value]["inhalt"]
         assert inhalt["company_name"] == "Apple Inc."
         assert inhalt["metrics"]["REVENUE"]["sources"][0]["accession"]
+
+
+class TestWendePunkteImDokument:
+    """ADR 0081: Punktzahl und Merkmale stehen bei der technischen Lage."""
+
+    @staticmethod
+    def _lage(bewertung: TurningPointsRating | None) -> dict:  # type: ignore[type-arg]
+        dok = dokument(technical=make_technical(), turning_points=bewertung)
+        return dok["abschnitte"][ReportSection.TECHNISCHE_LAGE.value]["inhalt"]  # type: ignore[no-any-return]
+
+    def test_punktzahl_schwelle_und_merkmale_stehen_vollstaendig(self) -> None:
+        bewertung = TurningPointsRating(
+            "wende-punkte-1.0", 2, TurningPoints(28.5, 9.0, 11.0, 6.0, 0.25), 3
+        )
+        assert self._lage(bewertung)["wende_punkte"] == {
+            "version": "wende-punkte-1.0",
+            "points": 2,
+            "features": {
+                "lowest_rsi": 28.5,
+                "decline_atr": 9.0,
+                "rsi_lead": 11.0,
+                "room_atr": 6.0,
+                "efficiency": 0.25,
+            },
+            "notification_threshold": 3,
+        }
+
+    def test_ohne_bewertung_steht_der_punkt_als_leer(self) -> None:
+        assert self._lage(None)["wende_punkte"] is None
 
 
 class TestScoreImDokument:

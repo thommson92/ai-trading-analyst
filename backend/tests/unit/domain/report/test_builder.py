@@ -40,6 +40,7 @@ from ai_trading_analyst.domain.scoring import (
     ScoreResult,
     ScoreStatus,
 )
+from ai_trading_analyst.domain.technical import TurningPointsRating
 from tests.unit.domain.report.conftest import (
     JETZT,
     make_analysts,
@@ -171,6 +172,24 @@ class TestTechnik:
         report = bericht(technical=make_technical(mit_zonen=False))
         assert luecken_zu(report, ReportSection.TECHNISCHE_LAGE) == []
         assert luecken_zu(report, ReportSection.ZONEN)[0].kind is GapKind.FEHLT
+
+    def test_eine_unbekannte_punktzahl_ist_ein_vorbehalt(self) -> None:
+        """Der Kandidat wird gemeldet; der Bericht sagt, dass die Schwelle an
+        ihm nicht geprueft werden konnte (ADR 0081)."""
+        report = bericht(
+            technical=make_technical(),
+            turning_points=TurningPointsRating("wende-punkte-1.0", None, None, 3),
+        )
+        (luecke,) = luecken_zu(report, ReportSection.TECHNISCHE_LAGE)
+        assert luecke.kind is GapKind.EINGESCHRAENKT
+        assert "Wende-Punkte unbekannt" in luecke.reason
+
+    def test_null_punkte_sind_kein_vorbehalt(self) -> None:
+        report = bericht(
+            technical=make_technical(),
+            turning_points=TurningPointsRating("wende-punkte-1.0", 0, None, 3),
+        )
+        assert luecken_zu(report, ReportSection.TECHNISCHE_LAGE) == []
 
 
 class TestResearch:

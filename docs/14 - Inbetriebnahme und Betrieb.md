@@ -879,13 +879,18 @@ Zwei Arten von Meldungen kommen künftig an:
   Fehlsignalrisiko als Stufe und der Hinweis auf einen unbekannten
   Berichtstermin. Sortiert nach Swing-Score absteigend, damit bei einer
   Kürzung die besten Kandidaten stehen bleiben.
+  Genannt werden nur Kandidaten **ab drei Wende-Punkten**
+  ([ADR 0081](adr/0081-meldung-ab-drei-wendepunkten.md)); alle anderen sind
+  gespeichert und stehen im Dashboard unter „Nicht gemeldet, zu wenige
+  Wende-Punkte“. Die Schwelle steht in `notifications.min_turning_points`.
   **Keine Kurse, keine Kennzahlen, kein Freitext, kein Link**
   ([ADR 0047](adr/0047-scores-in-der-ergebnismeldung.md), das
   [ADR 0040](adr/0040-inhalt-der-ergebnismeldung.md) in genau diesem Punkt
   ablöst).
 
-Ein Lauf ohne Kandidaten meldet sich nicht, solange
-`notifications.send_when_no_candidates` auf `false` steht.
+Ein Lauf ohne Kandidaten ab der Schwelle meldet sich nicht, solange
+`notifications.send_when_no_candidates` auf `false` steht. Nach der Messung in
+ADR 0081 trifft das etwa jeden vierten Handelstag.
 
 ---
 
