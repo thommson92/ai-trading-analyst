@@ -1,7 +1,7 @@
 # ADR 0075: Splitnachweis im Backfill — Abgleich in der Überlappung, keine Sprungschwelle
 
 - Status: Vorgeschlagen (angenommen mit der Abnahme auf dem Server)
-- Datum: 2026-12-28
+- Datum: 2026-12-28, Punkt 1 nach der ersten Messung geändert am 2027-01-01
 - Beantwortet: AUDIT-003-001 und E-A3-1
   ([Audit 3](../audits/2026-09-20-repository-audit-3.md))
 - Ergänzt: [ADR 0028](0028-historientiefe-gemessen.md), das den Fall
@@ -26,8 +26,23 @@ Der RSI fiel auf 11, der EMA 20 lag tagelang weit daneben, und zwei spätere
 APH-Kandidaten (2026-10-01, 2026-10-28) stehen auf dieser Reihe.
 
 Das Audit hatte eine Sprungprüfung mit Schwelle empfohlen. Der
-Projektinhaber hat am **2026-09-21** anders entschieden: exakter Abgleich in
-der Überlappung.
+Projektinhaber hat am **2026-09-21** anders entschieden: Abgleich in der
+Überlappung statt einer Schwelle.
+
+**Die erste Fassung sperrte bei jedem abweichenden Schlusskurs, und die Messung
+hat sie widerlegt.** `verify-bars` verglich am 2027-01-01 auf dem Server drei
+Aktien über je 6.490 gemeinsame Bars:
+
+| Aktie | abweichende Bars | davon Split | einzelne | Größe der einzelnen |
+|---|---|---|---|---|
+| APH | 4.424 | 4.356 | 68, bis 2026-12-31 | höchstens 0,015 % |
+| AAPL | 28 | 0 | 28, 2026-09-01 bis 2026-10-28 | unter 0,005 % |
+| MSFT | 19 | 0 | 19, 2026-09-09 bis 2026-10-19 | unter 0,005 % |
+
+IBKR ändert einzelne Schlusskurse also auch ohne Split nachträglich. Die
+Annahme „gleiche Quelle, also gleiche Zahl" stimmt nicht, und jede dieser
+Abweichungen hätte eine gesunde Aktie gesperrt. Der Projektinhaber hat die
+Regel daraufhin am **2027-01-01** auf den ganzen Handelstag umgestellt.
 
 ## Entscheidung
 
@@ -35,8 +50,21 @@ der Überlappung.
 
 Jede Antwort auf einen gewöhnlichen Abruf überlappt sich mit dem Bestand. Der
 Backfill vergleicht die **Schlusskurse bei identischem Zeitstempel**, bevor er
-etwas ablegt. Weicht auch nur einer ab, liefert IBKR die Vergangenheit heute
-anders als beim ersten Abruf.
+etwas ablegt. Weicht an **einem ganzen Handelstag jeder** Schlusskurs ab, hat
+IBKR die Vergangenheit neu bereinigt.
+
+Der Unterschied liegt im Muster, nicht in der Größe: Ein Split trifft jeden Bar
+vor seinem Stichtag, eine Nachkorrektur einzelne. Deshalb erkennt die Regel
+auch ein Verhältnis nahe eins, und es gibt weiterhin **keine** Zahl, ab der
+eine Abweichung zählt.
+
+„Ganz" ist ein Tag nur, wenn jeder gelieferte Bar auch gespeichert ist. Der
+jüngste Tag des Bestands ist meist angebrochen, nach einem Abruf von Hand
+mitunter mit einem einzigen Bar. Zählte er, genügte wieder eine einzige
+Nachkorrektur.
+
+Einzelne Abweichungen bleiben im Bestand, wie sie sind. Bei der gemessenen
+Größe ändern sie an Indikatoren und Signalen praktisch nichts.
 
 Die Überlappung steigt dafür von einem auf **fünf Tage**
 (`UEBERLAPPUNG_TAGE`). Der Nachweis braucht Bars von **vor** dem Split in der
@@ -45,13 +73,10 @@ neuem Niveau im Bestand. Mit einem Tag Überlappung enthielte die nächste
 Antwort dann nichts Älteres mehr, und der Bruch bliebe für immer unbemerkt.
 Die fünf Tage kosten keine zusätzliche Anfrage.
 
-Der Vergleich ist **exakt**, ohne Toleranz. Beide Zahlen kommen aus derselben
-Quelle und gehen als `double precision` unverändert durch die Datenbank.
-
 Es gibt **keine** Prüfung auf Kurssprünge. Sie wäre auf beiden Seiten falsch:
 Ein Kurssturz nach Quartalszahlen löste sie aus, ein 5:4-Split nicht.
 
-### 2. Bei Abweichung wird nichts gespeichert, und die Aktie fällt aus dem Lauf
+### 2. Bei Neubereinigung wird nichts gespeichert, und die Aktie fällt aus dem Lauf
 
 - Der Backfill legt für diese Aktie **keinen einzigen** Bar ab. Die Reihe
   bleibt in sich stimmig und endet am letzten guten Tag.
@@ -74,6 +99,12 @@ wird ebenfalls nichts gespeichert, mit eigenem Grund. Bisher wurde in diesem
 Fall abgelegt und die Lücke nur im Bericht des Kommandos `backfill` erwähnt —
 im Tageslauf also gar nicht. Der Fall ist selten (IBKR hat eine lange Antwort
 gekürzt). Der Handgriff ist derselbe wie nach einem Split: `refetch-bars`.
+
+Gibt es gemeinsame Bars, aber keinen ganzen gemeinsamen Handelstag, entscheidet
+dasselbe Muster im Kleinen: Weichen **alle** gemeinsamen Bars ab, wird gesperrt.
+Das betrifft eine gekürzte Antwort, die erst am angebrochenen jüngsten Tag des
+Bestands beginnt. Auf den nächsten Lauf zu warten genügte nicht — nach einem
+Ausfall von einer Woche reicht dessen Überlappung nicht mehr vor den Bruch.
 
 ### 4. Die Heilung ist ein Handgriff: `refetch-bars`
 
@@ -99,6 +130,8 @@ hinten.
 `verify-bars` stellt deshalb dieselbe Frage über einen längeren Zeitraum: Es
 holt je Aktie den Standardzeitraum neu (`history_duration`, ausgeliefert ein
 Kalenderjahr) und vergleicht **jeden** gemeinsamen Bar. Es schreibt nichts.
+Einzelne Nachkorrekturen zählt es und nennt die größte, beanstandet sie aber
+nicht.
 Reicht die Antwort deutlich weniger weit zurück als gefragt, obwohl der
 Bestand älter ist, heißt das Ergebnis „ungeprüft" und nicht „ok".
 
@@ -116,10 +149,11 @@ der beschädigten Reihe stehen.
 
 ### 7. Ein Bar gilt erst fünf Minuten nach seinem Ende als fertig
 
-Punkt 1 macht aus einem ungenauen Bar eine Sperre. Bisher konnte einer in den
-Bestand geraten: Der Adapter prüfte **nach** der Antwort, ob ein Bar zu Ende
-ist. Endete er, während die Antwort unterwegs war, wurde sein Zwischenstand als
-fertig gespeichert — und am nächsten Tag wiche er ab.
+Ein gespeicherter Bar wird nie überschrieben. Bisher konnte ein unfertiger in
+den Bestand geraten: Der Adapter prüfte **nach** der Antwort, ob ein Bar zu Ende
+ist. Endete er, während die Antwort unterwegs war, blieb sein Zwischenstand für
+immer stehen. In der Messung weicht bei APH der jüngste gespeicherte Bar ab,
+der von 12:45 bis 13:00 ET am 2026-12-31.
 
 Gemessen wird deshalb gegen die Uhrzeit **vor** der Anfrage, und zusätzlich
 gilt `scheduler.safety_buffer_seconds` (300 s) auch für den einzelnen Bar. Was
@@ -129,6 +163,10 @@ Verloren geht nichts: Den Bar holt der nächste Lauf. Für die Kerze bis 12:45 E
 
 ## Verworfen
 
+- **Jeder abweichende Schlusskurs sperrt** (erste Fassung, Entscheidung vom
+  2026-09-21): durch die Messung vom 2027-01-01 widerlegt, siehe Kontext.
+- **Eine Toleranz**, unter der Abweichungen nicht zählen: wieder eine gewählte
+  Zahl, und das Muster unterscheidet ohne sie.
 - **Sprungschwelle** (Empfehlung des Audits): eine geratene Zahl, die echte
   Kursstürze trifft und kleine Splits verfehlt.
 - **Selbstheilung im Tageslauf.** Fünf Jahre Historie auf den Befund einer
@@ -141,24 +179,13 @@ Verloren geht nichts: Den Bar holt der nächste Lauf. Für die Kerze bis 12:45 E
 
 ## Konsequenzen
 
-**Offen bis zur Abnahme: Wie oft ändert IBKR einen einzelnen Schlusskurs
-nachträglich?** Auch nach Punkt 7 kann das vorkommen, und auch dann sperrt
-Punkt 1 — ohne Split. Wie oft, ist **nicht gemessen**. `verify-bars` misst eine
-Obergrenze: Der Bestand enthält die Bars aller Tagesläufe seit August, darunter
-die Zwischenstände, die Punkt 7 künftig verhindert. Deshalb läuft es auf dem
-Server über die ganze Watchliste, **bevor** der erste Tageslauf mit dieser
-Prüfung startet. Das Ergebnis nennt Anzahl, Zeitraum und Verhältnis der
-Abweichungen; ein Split trifft alle gemeinsamen Bars vor dem Stichtag, eine
-Nachkorrektur einzelne.
+**Offen bis zur Abnahme:** Gemessen sind drei Aktien. `verify-bars` läuft
+deshalb einmal über die ganze Watchliste, bevor der erste Tageslauf mit dieser
+Prüfung startet. Es zeigt zweierlei: ob weitere Altreihen beschädigt sind, und
+ob irgendwo ein ganzer Tag abweicht, **ohne** dass ein Split dahintersteckt. Das
+zweite wäre an einem Verhältnis von 1,0000 zu erkennen und widerlegte Punkt 1.
 
-- Einzelne Abweichungen, die älter als zwei Wochen sind, sperren nichts. Der
-  Backfill vergleicht nur die letzten Tage.
-- Einzelne Abweichungen aus den letzten zwei Wochen sperren die Aktie beim
-  nächsten Lauf. Sie werden vorher mit `refetch-bars` geholt.
-- Kommen nach der Umstellung weiter einzelne Abweichungen hinzu, ist Punkt 1
-  neu zu entscheiden.
-
-**Weitere Grenzen**
+**Grenzen**
 
 - Bereinigt IBKR **verspätet**, liegen die Tage dazwischen auf neuem Niveau im
   Bestand, und an ihnen wird auf zwei Niveaus gerechnet. Aufgedeckt wird es

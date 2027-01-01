@@ -6,7 +6,7 @@ Es führt **ausschließlich Status und Belegverweis, niemals Inhalte** — der
 Befund selbst steht im Audit und wird dort nicht geändert. Der Beleg ist
 immer ein Zeiger: ADR-Nummer, Pull Request, Commit, Datei.
 
-**Stand:** 2026-12-28 für AUDIT-003-001 und E-A3-1. Alle übrigen Zeilen stehen
+**Stand:** 2027-01-01 für AUDIT-003-001 und E-A3-1. Alle übrigen Zeilen stehen
 auf dem Stand der Anlage vom 2026-09-20 und sind seither nicht nachgetragen.
 
 ---
@@ -66,7 +66,7 @@ Punkte, die vor der Umsetzung eine Festlegung des Projektinhabers brauchen.
 
 | # | Gegenstand | Status | Bemerkung |
 |---|---|---|---|
-| E-A3-1 | Schwelle der Sprungprüfung auf Bars | **entschieden** 2026-09-21 | keine Schwelle, exakter Abgleich in der Überlappung — [ADR 0075](../adr/0075-splitnachweis-im-backfill.md) |
+| E-A3-1 | Schwelle der Sprungprüfung auf Bars | **entschieden** 2026-09-21, geändert 2027-01-01 | keine Schwelle; gesperrt wird bei einem ganzen abweichenden Handelstag in der Überlappung — [ADR 0075](../adr/0075-splitnachweis-im-backfill.md) |
 | E-A3-2 | Wirkung von `EARNINGS_EXCLUDED` (kennzeichnen / ausschließen / §6.5 ablösen) | **offen** | Empfehlung des Audits: Variante A (kennzeichnen) |
 | E-A3-3 | Deckel bei niedriger Datenabdeckung | **offen** | ändert ADR 0046, hebt `recommendation.version` |
 | E-A3-4 | Schließt `POOR`-Liquidität einen Put-Vorschlag aus? | **offen** | unabhängig davon gehört die Stufe in die Meldung |

@@ -2797,8 +2797,10 @@ der Sperre, die der hängende Lauf hielt.
 IBKR rechnet nach einem Split die **gesamte** Vergangenheit eines Titels auf
 das neue Niveau um. Der Bestand steht dann noch auf dem alten. Seit
 [ADR 0075](adr/0075-splitnachweis-im-backfill.md) vergleicht der Backfill
-deshalb vor jedem Speichern die Schlusskurse gleicher Zeitpunkte. Weichen sie
-ab, speichert er für diese Aktie nichts, und sie fällt aus dem Lauf.
+deshalb vor jedem Speichern die Schlusskurse gleicher Zeitpunkte. Weicht ein
+ganzer Handelstag ab, speichert er für diese Aktie nichts, und sie fällt aus
+dem Lauf. Einzelne abweichende Kurse sind normal: IBKR korrigiert sie auch ohne
+Split nachträglich, um winzige Beträge. Sie sperren nichts.
 
 Zu sehen ist das an drei Stellen:
 
@@ -2851,18 +2853,18 @@ das gut zwei Stunden, ebenfalls außerhalb des Tageslaufs.
 
 | Ausgabe | Bedeutung | Was zu tun ist |
 |---|---|---|
-| `ok` | Alle gemeinsamen Schlusskurse stimmen überein | nichts |
-| `ABWEICHUNG`, viele Bars, Verhältnis weit weg von 1 (2,0; 0,5; 1,25) | Split | `refetch-bars` |
-| `ABWEICHUNG`, einzelne Bars, Verhältnis nahe 1 (0,99 bis 1,01), jüngste aus den letzten zwei Wochen | Ein einzelner Schlusskurs weicht ab, kein Split. Der nächste Lauf sperrte die Aktie | `refetch-bars` |
-| dasselbe, aber alle älter als zwei Wochen | Für die Signale ohne Belang, sperrt nichts | nichts; auf Wunsch `refetch-bars` |
+| `ok` | Kein Handelstag weicht ab | nichts |
+| `ok … 28 abweichende Schlusskurse (hoechstens 0.0043%)` | Dasselbe; IBKR hat einzelne Kurse nachträglich geändert | nichts |
+| `ABWEICHUNG … Handelstag(e) mit durchgehend anderem Schlusskurs` | Split. Das Verhältnis ist der Splitfaktor (2,0; 0,5; 1,25) | `refetch-bars` |
+| `ABWEICHUNG` mit Verhältnis 1,0000 | Unerwartet: ein ganzer Tag weicht ab, ohne Split | ansehen, ADR 0075 Punkt 1 |
 | `UNGEPRUEFT` oder `FEHLER` | Nicht oder zu wenig verglichen. Das ist **kein** „ok" | wiederholen |
 
-Rückgabewert `0`: alles stimmt überein. `1`: mindestens eine Abweichung oder
+Rückgabewert `0`: alle Aktien `ok`. `1`: mindestens eine Abweichung oder
 ungeprüfte Aktie.
 
-Kommen einzelne Abweichungen nahe 1 regelmäßig neu hinzu, korrigiert IBKR
-Schlusskurse öfter als angenommen. Dann ist ADR 0075, Punkt 1 neu zu
-entscheiden, statt jede Woche Reihen neu zu holen.
+Am Ende steht die größte einzelne Abweichung über alle Aktien. Gemessen sind
+bisher höchstens 0,015 %. Steht dort eine Zahl im Prozentbereich, gehört die
+genannte Aktie angesehen.
 
 ## Ruhezeiten um die eigenen Handelszeitpunkte
 
