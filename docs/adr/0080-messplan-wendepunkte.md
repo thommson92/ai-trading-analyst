@@ -218,7 +218,9 @@ der Messung nicht nachgezogen; geänderte Schwellen brauchen neue Daten.
 Gerechnet mit Stand `26d5a3f` auf dem Export vom selben Tag: 189 Aktien, 206.365
 simulierte Verkäufe mit Verfall vor dem 01.04.2026, Einstiege ab dem 30.09.2021
 an 1.107 Handelstagen, 53 Verfallstermine. Ausgeschlossen ist APH, nicht
-auswertbar waren KHC und TRV (lückenhafte Reihen). Der VIX fehlte noch.
+auswertbar waren KHC und TRV (lückenhafte Reihen). Der VIX kam am selben Abend
+dazu, mit 1.758 Tagesschlüssen aus IBKR ab Januar 2020; die Messung lief damit ein
+zweites Mal und ergab für H1 bis H3 dieselben Zahlen.
 
 | | Gruppe A | Gruppe B | Vorsprung | Schwankungsbreite | Ergebnis |
 |---|---:|---:|---:|---:|---|
@@ -248,6 +250,16 @@ Die Nebenfragen bestätigen die Vermutungen aus den acht Monaten überwiegend
 **nicht**: Marktbreite ab 60 % (73,9 gegen 73,2 %), Trendkombination (75,2 gegen
 74,6 %) und eine außergewöhnlich hohe Schwankung der Aktie (78,8 gegen 74,7 %,
 2022 aber 66 gegen 78 %) zeigen keinen über die Jahre stabilen Unterschied.
+
+Der **VIX** hilft ebenso wenig. Kandidaten bei einem VIX ab 20 hielten in 73,8 %
+der Fälle, darunter in 73,3 %; im obersten Zehntel seines Jahres waren es 74,8
+gegen 73,3 %. Die Richtung wechselt von Jahr zu Jahr. Hohe Stände brachten etwas
+mehr Ertrag (+0,48 gegen −0,01 % ab einem Stand von 20). Das passt dazu, dass das
+Putmodell die Prämie aus der Schwankung der Aktie ableitet, und ist deshalb kein
+Beleg für einen besseren Zeitpunkt.
+In sehr ruhigen Phasen (unterstes Zehntel) hielten sogar mehr, 77,4 gegen 72,7 %,
+auch das nicht in jedem Jahr. Die Schwankungsbreite schließt in allen drei Fällen
+die Null ein.
 
 ## Anhang: Blickformel
 
