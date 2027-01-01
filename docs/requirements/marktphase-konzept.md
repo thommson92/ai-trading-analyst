@@ -19,7 +19,7 @@
 
 ## Was die Messung über viereinhalb Jahre ergab
 
-Stand 2027-01-01, nur Kandidaten, Verfall vor dem 01.04.2026, ohne VIX. Je Jahr
+Stand 2027-01-01, nur Kandidaten, Verfall vor dem 01.04.2026. Je Jahr
 steht links der Anteil über dem Strike in der genannten Lage, rechts der Anteil
 in der Gegenlage.
 
@@ -33,6 +33,9 @@ in der Gegenlage.
 | Schwankung der Aktie in den oberen 10 % | 79 / 75 | 66 / 78 | 95 / 78 | 82 / 76 | 87 / 71 |
 | Schwankung der Aktie in den unteren 10 % | 72 / 76 | 76 / 75 | 76 / 80 | 68 / 78 | 67 / 74 |
 | Rücksetzer statt Wende | 75 / 75 | 66 / 73 | 81 / 81 | 78 / 76 | 73 / 73 |
+| VIX ab 20 | 74 / 73 | 72 / 40 | 85 / 77 | 75 / 77 | 79 / 72 |
+| VIX in den oberen 10 % | 75 / 73 | 73 / 69 | – | 75 / 77 | 81 / 72 |
+| VIX in den unteren 10 % | 77 / 73 | 100 / 70 | 77 / 80 | 81 / 76 | 84 / 73 |
 
 - **Die Marktbreite ist kein verlässliches Signal.** Die Vermutung aus den acht
   Monaten hat sich nicht bestätigt, das Vorzeichen wechselt von Jahr zu Jahr.
@@ -41,6 +44,10 @@ in der Gegenlage.
 - **Hohe Schwankung der Aktie war in drei von vier Jahren besser, 2022 deutlich
   schlechter.** Im Bärenmarkt war sie also ein Warnsignal, sonst nicht.
 - **Ungewöhnlich ruhige Aktien** waren in drei von vier Jahren schlechter.
+- **Der VIX ist ebenfalls kein verlässliches Signal.** Insgesamt liegt der
+  Unterschied bei einem halben bis anderthalb Punkten, für die ruhigen Phasen bei
+  gut vier, jeweils innerhalb der Schwankungsbreite. Die Ausreißer 40 und 100 %
+  im Jahr 2022 beruhen auf wenigen Tagen: Der VIX lag fast das ganze Jahr über 20.
 
 Die folgenden Abschnitte sind der Stand **vor** der Messung.
 
@@ -159,8 +166,8 @@ Eine mögliche Ampel, zum Diskutieren und nicht gemessen:
 | Gelb | Breite ab 60 % **oder** S&P 500 unter seinem 200-Tage-Schnitt |
 | Rot | beides |
 
-Ob und wie der VIX in die Ampel eingeht, wird nach der Messung entschieden. Für die Anzeige
-im Tageslauf braucht er eine dauerhafte Quelle und ein eigenes ADR.
+Nach der Messung spricht nichts dafür, den VIX in die Ampel aufzunehmen. Für eine reine
+Anzeige im Tageslauf bräuchte er eine dauerhafte Quelle und ein eigenes ADR.
 
 ## Entschieden am 2027-01-01
 
