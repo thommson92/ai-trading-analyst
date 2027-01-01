@@ -29,7 +29,7 @@
     "eslint": "^10.17.0",
     "jsdom": "^27.4.0",
     "typescript": "^5.7.0",
-    "typescript-eslint": "^8.18.0",
+    "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"
   },
