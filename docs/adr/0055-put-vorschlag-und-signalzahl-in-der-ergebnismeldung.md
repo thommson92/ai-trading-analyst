@@ -106,6 +106,8 @@ nachgezogen.
 
 [ADR 0081](0081-meldung-ab-drei-wendepunkten.md) meldet nur noch Kandidaten ab drei
 Wende-Punkten, nennt die Punktzahl im Kopf jedes Blocks und die Zahl der nur
-gespeicherten Kandidaten vor den Blöcken. Die Blöcke sind dadurch länger; neu
-gemessen passen **21** volle und **62** kurze in eine Meldung. Die übrigen
-Festlegungen gelten unverändert.
+gespeicherten Kandidaten vor den Blöcken. Die Meldung ist dadurch länger; neu
+gemessen passen **19** volle oder **58** kurze Blöcke hinein. Gemessen ist das mit
+der Zeile zu den nur gespeicherten Kandidaten und dem Dashboard-Link nach
+[ADR 0065](0065-oberflaechen-build-im-exportschritt-und-dashboard-link.md), den die
+frühere Messung noch nicht enthielt. Die übrigen Festlegungen gelten unverändert.

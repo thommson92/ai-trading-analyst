@@ -76,6 +76,15 @@ describe('Die Kandidatenkarte', () => {
     expect(screen.queryByText(/Punkte/)).toBeNull();
   });
 
+  it('erfindet keine Punkte, wenn ein alter Dienst die Felder nicht liefert', () => {
+    const alt = { ...VOLL };
+    delete alt.turning_points;
+    delete alt.notification_threshold;
+    delete alt.below_threshold;
+    render(<Kandidatenkarte bericht={alt} />);
+    expect(screen.queryByText(/Punkte/)).toBeNull();
+  });
+
   it('sagt ohne Optionsdaten, dass keine da sind -- nicht nichts', () => {
     render(
       <Kandidatenkarte

@@ -32,8 +32,8 @@ export function Laufdetail({
   letzterErfolg?: AnalysisRun | null;
   kandidaten: readonly ReportSummary[];
 }): ReactNode {
-  const gemeldet = kandidaten.filter((bericht) => !bericht.below_threshold);
-  const nurGespeichert = kandidaten.filter((bericht) => bericht.below_threshold);
+  const gemeldet = kandidaten.filter((bericht) => bericht.below_threshold !== true);
+  const nurGespeichert = kandidaten.filter((bericht) => bericht.below_threshold === true);
   return (
     <div className="laufdetail">
       <Karte titel="Lauf">

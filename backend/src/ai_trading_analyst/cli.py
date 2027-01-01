@@ -4164,24 +4164,7 @@ def command_dispatch(args: argparse.Namespace) -> int:
             # Der Lauf wartet nicht unbegrenzt auf den Export (ADR 0073).
             export_zeitgrenze=config.dashboard_export.step_timeout_seconds,
         ).execute()
-        kandidaten = [
-            ergebnis
-            for ergebnis in zusammenfassung.outcomes
-            if ergebnis.result.status is ScreeningStatus.CANDIDATE
-        ]
-        gemeldet = [k.stock.symbol for k in kandidaten if k.belongs_in_notification]
-        nur_gespeichert = [k.stock.symbol for k in kandidaten if not k.belongs_in_notification]
-        print(
-            f"Analyse-Lauf {zusammenfassung.run.id}: {len(zusammenfassung.outcomes)} Aktien, "
-            f"{len(kandidaten)} Kandidaten, {len(zusammenfassung.errors)} Fehler"
-        )
-        if gemeldet:
-            print(f"Kandidaten: {', '.join(gemeldet)}")
-        if nur_gespeichert:
-            print(
-                f"Unter {config.notifications.min_turning_points} Wende-Punkten, "
-                f"nur gespeichert: {', '.join(nur_gespeichert)}"
-            )
+        _print_daily_analysis(zusammenfassung, config.notifications.min_turning_points)
 
         require_complete_enough(zusammenfassung, config.scheduler.minimum_completion_ratio)
 
@@ -4236,6 +4219,27 @@ def command_dispatch(args: argparse.Namespace) -> int:
     if ergebnis.failed:
         return 1
     return DISPATCH_EXIT_CODES[ergebnis.decision]
+
+
+def _print_daily_analysis(zusammenfassung: AnalysisRunSummary, min_turning_points: int) -> None:
+    kandidaten = [
+        ergebnis
+        for ergebnis in zusammenfassung.outcomes
+        if ergebnis.result.status is ScreeningStatus.CANDIDATE
+    ]
+    gemeldet = [k.stock.symbol for k in kandidaten if k.belongs_in_notification]
+    nur_gespeichert = [k.stock.symbol for k in kandidaten if not k.belongs_in_notification]
+    print(
+        f"Analyse-Lauf {zusammenfassung.run.id}: {len(zusammenfassung.outcomes)} Aktien, "
+        f"{len(kandidaten)} Kandidaten, {len(zusammenfassung.errors)} Fehler"
+    )
+    if gemeldet:
+        print(f"Kandidaten: {', '.join(gemeldet)}")
+    if nur_gespeichert:
+        print(
+            f"Unter {min_turning_points} Wende-Punkten, "
+            f"nur gespeichert: {', '.join(nur_gespeichert)}"
+        )
 
 
 def _print_dispatch(ergebnis: DispatchOutcome) -> None:

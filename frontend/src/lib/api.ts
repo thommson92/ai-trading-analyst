@@ -128,10 +128,12 @@ export interface ReportSummary {
   close: number | null;
   decision_candle_at: string | null;
   signal_letters: string | null;
-  turning_points: number | null;
-  notification_threshold: number | null;
-  /** Nur gespeichert, nicht gemeldet (ADR 0081) -- entschieden im Backend. */
-  below_threshold: boolean;
+  // ADR 0081. Optional, weil ein noch nicht neu gestarteter Dienst sie nicht
+  // liefert.
+  turning_points?: number | null;
+  notification_threshold?: number | null;
+  /** Nur gespeichert, nicht gemeldet -- entschieden im Backend. */
+  below_threshold?: boolean;
   false_signal_risk: string | null;
   earnings_status: EarningsStatus | null;
   earnings_next_date: string | null;

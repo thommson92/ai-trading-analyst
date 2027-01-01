@@ -11,15 +11,15 @@ export function Wendepunkte({
   schwelle,
   darunter,
 }: {
-  punkte: number | null;
-  schwelle: number | null;
-  darunter: boolean;
+  punkte: number | null | undefined;
+  schwelle: number | null | undefined;
+  darunter: boolean | undefined;
 }): ReactNode {
-  if (schwelle === null) return null; // Bericht von vor ADR 0081
-  if (punkte === null) return <Badge variante="warnung">Punkte unbekannt</Badge>;
+  if (schwelle === null || schwelle === undefined) return null; // von vor ADR 0081
+  if (punkte === null || punkte === undefined) return <Badge variante="warnung">Punkte unbekannt</Badge>;
   return (
     <Badge
-      variante={darunter ? 'neutral' : 'akzent'}
+      variante={darunter === true ? 'neutral' : 'akzent'}
       title={`Wende-Punkte von 0 bis 5, gemeldet ab ${String(schwelle)}`}
     >
       {punkte} {punkte === 1 ? 'Punkt' : 'Punkte'}

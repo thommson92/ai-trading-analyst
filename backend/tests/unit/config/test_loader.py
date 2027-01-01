@@ -8,7 +8,7 @@ import pytest
 
 from ai_trading_analyst.config import ConfigError, default_config_path, load_config
 from ai_trading_analyst.config.loader import DEFAULT_CONFIG_ENV_VAR, load_secrets
-from ai_trading_analyst.config.settings import ResearchPricingConfig
+from ai_trading_analyst.config.settings import NotificationsConfig, ResearchPricingConfig
 from ai_trading_analyst.observability.secret_redaction import (
     forget_secrets,
     redact_registered,
@@ -116,6 +116,12 @@ class TestShippedDefaultConfig:
         assert indicators.fast_ema_length == 5
         assert indicators.slow_ema_length == 20
         assert indicators.warmup_candles == 250
+
+    def test_it_notifies_from_three_turning_points(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """ADR 0081. Mit 0 meldete der Tageslauf still wieder jeden Kandidaten."""
+        monkeypatch.delenv(DEFAULT_CONFIG_ENV_VAR, raising=False)
+        assert load_config().config.notifications.min_turning_points == 3
+        assert NotificationsConfig().min_turning_points == 3
 
     def test_it_contains_the_llm_model_profiles(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """ADR 0021 -- Anthropic API, gestufte Modellprofile je Analyseaufgabe."""

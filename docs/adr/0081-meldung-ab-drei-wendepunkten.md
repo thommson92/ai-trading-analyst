@@ -31,10 +31,11 @@ ansehbar halten.
    Bericht, auch mit null Punkten.
 3. **Gemeldet wird ab `notifications.min_turning_points`, Default 3.** Die `0`
    meldet alle Kandidaten wie bisher.
-4. **Eine unbekannte Punktzahl wird gemeldet und als unbekannt bezeichnet.** Sie
-   entsteht, wenn die Historie nicht reicht (weniger als 60 Kerzen), praktisch
-   also nur bei frisch notierten Aktien. Unbekannt ist nicht dasselbe wie null
-   Punkte, und ein Kandidat soll nicht still verschwinden, weil Daten fehlen.
+4. **Eine unbekannte Punktzahl wird gemeldet und als unbekannt bezeichnet.**
+   Unbekannt ist nicht dasselbe wie null Punkte, und ein Kandidat soll nicht still
+   verschwinden, weil Daten fehlen. Im Betrieb ist der Fall derzeit nicht zu
+   erwarten: Die Punkte brauchen 60 Kerzen, Kandidaten gibt es erst nach 250
+   Kerzen Vorlauf. Die Festlegung greift, falls sich eine der beiden Zahlen ändert.
 5. **Die Meldung nennt die Zahl der nicht gemeldeten Kandidaten** in einer Zeile
    vor den Blöcken, ohne ihre Symbole. Je Block kommt die Punktzahl dazu. Die
    Sortierung nach Swing-Score bleibt: Eine Sortierung nach Punkten spiegelte eine
@@ -48,7 +49,10 @@ ansehbar halten.
    Punktzahl gilt, auch wenn sich die Schwellen der Merkmale später ändern. Ob ein
    Kandidat gemeldet wurde, folgt aus gespeicherter Punktzahl und gespeicherter
    Schwelle — eine Regel für Meldung, Sperre und Dashboard. Zeilen ohne Punkte
-   (vor diesem ADR) gelten als gemeldet, denn das waren sie.
+   (vor diesem ADR) gelten als gemeldet, denn das waren sie. „Gemeldet“ heißt
+   dabei: Die Schwelle war erreicht. Ob die Nachricht ankam, wird nicht
+   gespeichert. Scheitert der Versand, sperrt die Aktie trotzdem, wie schon nach
+   ADR 0054; sie steht dann nur im Dashboard.
 9. **Das Dashboard zeigt alle Kandidaten**, die unter der Schwelle in einem
    eigenen Abschnitt, und im Bericht die fünf Merkmale.
 
@@ -102,6 +106,15 @@ hat, und wird nach dem Screening um die weiter gesperrten Symbole berichtigt.
   ([ADR 0057](0057-torbedingungen-und-episoden.md)) schon Tage zuvor begann. Der
   Backtest zählt als Einstieg weiter den ersten Trigger der Episode, seine
   Kennzahlen gehören dann nicht zu dem gemeldeten Tag.
+- **Ein unbereinigter Aktiensplit erreicht die Schwelle besonders leicht.** Er
+  sieht aus wie ein starker Rückgang: In einer Probe mit einem eingebauten
+  2:1-Split kamen 12 von 13 Kandidaten danach auf mindestens drei Punkte, ohne ihn
+  13 von 37. Die Messung hat die bekannte beschädigte Reihe ausgeschlossen, der
+  Tageslauf kann das ohne Spliterkennung (AUDIT-003-001) nicht. Sie sollte deshalb
+  zuerst oder zusammen mit dieser Änderung in Betrieb gehen.
+- Gibt es zwei Läufe am selben Tag und ergibt der zweite nach einer Kurskorrektur
+  weniger Punkte, zählt für die Sperre der zweite. Die Aktie kann dann in derselben
+  Woche ein zweites Mal gemeldet werden. Das ist selten und wird hingenommen.
 - Nach der Umstellung sperren die Zeilen der letzten sieben Tage noch voll. Sie
   wurden gemeldet.
 - Die Punkte verändern weder Score noch Empfehlungsstufe.

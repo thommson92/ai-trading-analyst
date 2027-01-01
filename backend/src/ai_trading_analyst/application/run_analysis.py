@@ -252,6 +252,9 @@ class RunAnalysisUseCase:
         technical_params: TechnicalAnalysisParameters,
         backtest_params: BacktestParameters,
         scoring_params: ScoringParameters,
+        # Ohne Vorgabewert: Fiele die Angabe im Tageslauf weg, meldete er
+        # still wieder jeden Kandidaten (ADR 0081).
+        min_turning_points: int,
         expected_last_candle: datetime | None = None,
         agent_concurrency: AgentConcurrency | None = None,
         app_version: str = "",
@@ -259,7 +262,6 @@ class RunAnalysisUseCase:
         notify_without_candidates: bool = False,
         market_timezone: str = "America/New_York",
         repeat_suppression: RepeatSuppressionParameters | None = None,
-        min_turning_points: int = 0,
         dashboard_publisher: DashboardPublisher | None = None,
         dashboard_url: str | None = None,
         bereitschaft: Bereitschaft | None = None,
@@ -463,7 +465,7 @@ class RunAnalysisUseCase:
             _logger.info(
                 "Wiederholsperre: %d nicht gemeldete Symbole nachgeprueft, %d bleiben unter "
                 "der Meldeschwelle",
-                len(nachzupruefen),
+                sum(1 for stock in stocks if stock.symbol in nachzupruefen),
                 len(screened) - len(prepared),
             )
 

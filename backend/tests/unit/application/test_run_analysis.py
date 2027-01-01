@@ -1452,6 +1452,7 @@ class TestBacktestImTageslauf:
             _TECHNICAL_PARAMS,
             _BACKTEST_PARAMS,
             _SCORING_PARAMS,
+            min_turning_points=0,
         ).execute()
 
         assert backtests.added, "Nichts gespeichert"
@@ -1531,6 +1532,7 @@ class TestBerichtImTageslauf:
             _TECHNICAL_PARAMS,
             _BACKTEST_PARAMS,
             _SCORING_PARAMS,
+            min_turning_points=0,
             app_version="9.9.9",
         ).execute()
         return berichte, summary
@@ -1616,6 +1618,7 @@ class TestBerichtBleibtAbgeleitet:
             _TECHNICAL_PARAMS,
             _BACKTEST_PARAMS,
             _SCORING_PARAMS,
+            min_turning_points=0,
         ).execute()
 
         assert not summary.errors, "der Bericht hat die Aktie in einen Fehler verwandelt"
@@ -1980,6 +1983,7 @@ class TestVeralteteDaten:
             _TECHNICAL_PARAMS,
             _BACKTEST_PARAMS,
             _SCORING_PARAMS,
+            min_turning_points=0,
             expected_last_candle=erwartet,
         ).execute()
 

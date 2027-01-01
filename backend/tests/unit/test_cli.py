@@ -108,6 +108,7 @@ from ai_trading_analyst.domain.technical import (
 )
 from ai_trading_analyst.infrastructure.ibkr.calendar import parse_liquid_hours
 from ai_trading_analyst.observability import configure_logging
+from tests.unit.domain.report.test_notification import kandidat, zusammenfassung
 
 
 def _outcome(lauf_id: uuid.UUID, symbol: str) -> StockScreeningOutcome:
@@ -1211,6 +1212,29 @@ class TestVollstaendigkeitDesLaufs:
         """Sonst waere ein leerer Lauf die bequemste Art, als erledigt zu gelten."""
         with pytest.raises(MarketDataProviderError):
             require_complete_enough(self._zusammenfassung(0, 0), 0.9)
+
+
+class TestAusgabeDesTageslaufs:
+    def test_trennt_gemeldete_und_nur_gespeicherte_kandidaten(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """ADR 0081: Das Protokoll soll niemanden als gemeldet ausweisen, der
+        unter der Schwelle blieb."""
+        cli._print_daily_analysis(
+            zusammenfassung(
+                kandidat("DREI", swing=7.0, investment=5.0, punkte=3),
+                kandidat("ZWEI", swing=8.0, investment=5.0, punkte=2),
+                kandidat("UNKLAR", swing=6.0, investment=5.0, punkte=None),
+            ),
+            3,
+        )
+
+        zeilen = capsys.readouterr().out.splitlines()
+        assert "3 Kandidaten" in zeilen[0]
+        assert zeilen[1:] == [
+            "Kandidaten: DREI, UNKLAR",
+            "Unter 3 Wende-Punkten, nur gespeichert: ZWEI",
+        ]
 
 
 class TestDispatchAnbieterUebersteuerung:
