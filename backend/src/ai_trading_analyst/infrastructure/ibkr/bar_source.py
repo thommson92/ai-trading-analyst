@@ -95,10 +95,7 @@ def _silence_account_logging() -> None:
     Warnungen und Fehler bleiben sichtbar, damit ein Problem an der
     Schnittstelle nicht stillschweigend verschwindet.
 
-    **Allein genuegt das nicht.** Bleibt die Antwort auf die Kontostaende aus,
-    steht die Kontonummer in einer Meldung auf ERROR-Ebene. Kontostaende und
-    Ausfuehrungen fragt ``_connection`` deshalb gar nicht erst ab
-    (``fetchFields``).
+    **Allein genuegt das nicht**, siehe ``fetchFields`` in ``_connection``.
     """
     logging.getLogger("ib_async").setLevel(logging.WARNING)
 
@@ -915,17 +912,14 @@ class IbAsyncBarSource:
                 self._settings.port,
                 clientId=self._settings.client_id,
                 timeout=self._settings.connect_timeout_seconds,
-                # **Lesemodus (ADR 0079).** Ohne ihn fragt ib_async beim
-                # Aufbau offene und erledigte Orders ab. Bei eingeschaltetem
-                # "Read-Only API" lehnt die TWS das ab, und jeder Aufbau wartete
-                # bis zum Timeout und protokollierte zwei irrefuehrende
-                # ERROR-Zeilen. Gebraucht werden die Orders hier nirgends --
-                # dieses Modul liest nur Kurse.
+                # Beim Aufbau nur abfragen, was sich nicht abschalten laesst --
+                # dieses Modul liest nur Kurse. Orders lehnt die TWS bei
+                # "Read-Only API" ab, und jeder Aufbau wartete bis zum Timeout
+                # (ADR 0079). Bleibt die Antwort auf die Kontostaende aus,
+                # schreibt ib_async die Kontonummer in eine ERROR-Zeile.
+                # ``readonly`` deckt nur die Orders ab und bleibt als zweite
+                # Absicherung.
                 readonly=True,
-                # Der Lesemodus laesst nur die Orders weg. Ohne diese Angabe
-                # fragt ib_async weiterhin Kontostaende und Ausfuehrungen ab,
-                # und bleibt die Antwort aus, steht die Kontonummer in einer
-                # ERROR-Zeile (siehe ``_silence_account_logging``).
                 fetchFields=StartupFetchNONE,
             )
         except Exception as error:  # Systemgrenze: TWS nicht erreichbar

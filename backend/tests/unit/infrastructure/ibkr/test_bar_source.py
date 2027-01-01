@@ -20,6 +20,7 @@ from ai_trading_analyst.infrastructure.ibkr.bar_source import (
     IbAsyncBarSource,
     IbkrBarSourceError,
     IbkrConnectionSettings,
+    _ensure_event_loop_exists,
     duration_in_days,
     ibkr_bar_size,
     ibkr_duration,
@@ -437,14 +438,16 @@ class TestLesemodus:
 
     Das ist die eine Ausnahme vom Modulkopf: Geprueft wird nicht, wie
     ``ib_async`` eine Verbindung aufbaut, sondern nur, was dieses Programm
-    dabei **verlangt**. Ohne ``readonly=True`` fragt die Bibliothek beim
-    Aufbau Orders ab; bei eingeschaltetem "Read-Only API" lehnt die TWS das
-    ab, und jeder Aufbau wartet bis zum Timeout und protokolliert Fehler.
-    Ohne ``StartupFetchNONE`` fragt sie Kontostaende ab; bleibt die Antwort
-    aus, steht die Kontonummer in einer ERROR-Zeile.
+    dabei **verlangt**. Ohne beide Angaben fragt die Bibliothek beim Aufbau
+    Orders und Kontostaende ab. Orders lehnt die TWS bei eingeschaltetem
+    "Read-Only API" ab, und jeder Aufbau wartet bis zum Timeout; bleiben die
+    Kontostaende aus, steht die Kontonummer in einer ERROR-Zeile.
     """
 
     def test_die_verbindung_wird_lesend_aufgebaut(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        # Schon der Import verlangt einen Event-Loop; ohne diese Zeile laeuft
+        # der Test nur, wenn ein frueherer ihn angelegt hat.
+        _ensure_event_loop_exists()
         import ib_async
 
         aufrufe: list[dict[str, object]] = []
