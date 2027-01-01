@@ -913,14 +913,21 @@ def _print_verification(index: int, total: int, ergebnis: SymbolVerification) ->
     prefix = f"[{index:>3}/{total}] {ergebnis.symbol:<8}"
     if ergebnis.comparison is None:
         print(f"{prefix} FEHLER      {ergebnis.error}", flush=True)
-    elif ergebnis.deviates:
-        print(f"{prefix} ABWEICHUNG  {ergebnis.comparison.describe_deviations()}", flush=True)
+    elif ergebnis.rebased:
+        print(f"{prefix} ABWEICHUNG  {ergebnis.comparison.describe_rebased_days()}", flush=True)
     else:
         urteil = "UNGEPRUEFT" if ergebnis.unverifiable else "ok"
         seit = f" seit {ergebnis.since:%Y-%m-%d}" if ergebnis.since is not None else ""
         gekuerzt = ", Antwort gekuerzt" if ergebnis.truncated else ""
+        einzelne = (
+            f", {len(ergebnis.comparison.deviations)} einzeln nachkorrigiert "
+            f"(hoechstens {ergebnis.comparison.largest_deviation:.4%})"
+            if ergebnis.comparison.deviations
+            else ""
+        )
         print(
-            f"{prefix} {urteil:<11} {ergebnis.comparison.common} gemeinsame Bars{seit}{gekuerzt}",
+            f"{prefix} {urteil:<11} {ergebnis.comparison.common} gemeinsame Bars"
+            f"{seit}{gekuerzt}{einzelne}",
             flush=True,
         )
 
@@ -929,7 +936,8 @@ def command_verify_bars(args: argparse.Namespace) -> int:
     """Vergleicht den Bestand mit IBKR und aendert nichts (ADR 0075).
 
     Findet Reihen, in denen ein Split bereits steckt -- dort stimmt die
-    Ueberlappung des Backfills laengst wieder.
+    Ueberlappung des Backfills laengst wieder. Einzelne Nachkorrekturen werden
+    gezaehlt, aber nicht beanstandet.
     """
     loaded = _tws_config(args)
     if loaded is None:
@@ -969,15 +977,28 @@ def command_verify_bars(args: argparse.Namespace) -> int:
     finally:
         bar_source.close()
 
-    abweichend = [item for item in ergebnisse if item.deviates]
+    abweichend = [item for item in ergebnisse if item.rebased]
     offen = [item for item in ergebnisse if item.error is not None or item.unverifiable]
     print(f"\n{len(ergebnisse)} Aktien verglichen")
     print(f"  stimmen ueberein             {len(ergebnisse) - len(abweichend) - len(offen)}")
-    print(f"  weichen ab                   {len(abweichend)}")
+    print(f"  neu bereinigt                {len(abweichend)}")
     print(f"  nicht pruefbar               {len(offen)}")
     for item in abweichend:
         if item.comparison is not None:
-            print(f"\n{item.symbol}: {item.comparison.describe_deviations()}")
+            print(f"\n{item.symbol}: {item.comparison.describe_rebased_days()}")
+    # Einzelne Nachkorrekturen sind kein Befund. Die groesste steht trotzdem
+    # hier: Eine Abweichung von Prozenten statt Promille fiele in der langen
+    # Liste darueber nicht auf.
+    groesste, symbol = max(
+        (
+            (item.comparison.largest_deviation, item.symbol)
+            for item in ergebnisse
+            if item.comparison is not None and not item.rebased
+        ),
+        default=(0.0, ""),
+    )
+    if groesste:
+        print(f"\nGroesste einzelne Nachkorrektur: {groesste:.4%} ({symbol})")
     if offen:
         print(f"\nNicht pruefbar: {', '.join(item.symbol for item in offen)}")
     return 1 if abweichend or offen else 0

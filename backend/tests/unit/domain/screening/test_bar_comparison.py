@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -47,6 +47,7 @@ def test_jedes_splitverhaeltnis_faellt_auf(faktor: float) -> None:
     alt = [158.4, 159.0, 157.2]
     vergleich = compare_closes(bars(*alt), bars(*(kurs / faktor for kurs in alt)))
 
+    assert vergleich.rebased
     assert len(vergleich.deviations) == 3
     assert vergleich.deviations[0].ratio == pytest.approx(faktor)
 
@@ -58,9 +59,43 @@ def test_ein_kurssturz_ist_kein_befund() -> None:
     assert compare_closes(sturz, sturz).deviations == ()
 
 
-def test_schon_ein_cent_zaehlt() -> None:
-    """Exakt heisst exakt: Es gibt keine Toleranz, unter der etwas durchgeht."""
-    assert len(compare_closes(bars(158.37), bars(158.38)).deviations) == 1
+def test_eine_nachkorrektur_ist_eine_abweichung_aber_keine_neubereinigung() -> None:
+    """Gemessen am 2027-01-01: AAPL 28 von 6490 Bars, hoechstens 0,005 Prozent."""
+    vergleich = compare_closes(bars(231.24, 231.5, 231.7), bars(231.235, 231.5, 231.7))
+
+    assert len(vergleich.deviations) == 1
+    assert not vergleich.rebased
+    assert vergleich.largest_deviation == pytest.approx(0.005 / 231.235)
+
+
+def test_auch_eine_grosse_einzelne_abweichung_ist_kein_split() -> None:
+    """Entschieden wird am Muster, nicht an der Groesse."""
+    assert not compare_closes(bars(100.0, 101.0), bars(50.0, 101.0)).rebased
+
+
+def test_ein_ganzer_abweichender_tag_ist_eine_neubereinigung() -> None:
+    """Auch bei einem Verhaeltnis, das jede Toleranz durchliesse."""
+    vergleich = compare_closes(bars(100.0, 101.0, 102.0), bars(99.9, 100.9, 101.9))
+
+    assert vergleich.rebased_days == (date(2026, 9, 2),)
+
+
+def test_die_tage_nach_dem_stichtag_gehoeren_nicht_dazu() -> None:
+    """Die Handschrift eines Splits: davor alles, danach nichts."""
+    tag = 96  # Viertelstunden
+    alt = [*bars(160.0, 161.0), *bars(162.0, 163.0, versatz=tag), *bars(82.0, versatz=2 * tag)]
+    neu = [*bars(80.0, 80.5), *bars(81.0, 81.5, versatz=tag), *bars(82.0, versatz=2 * tag)]
+
+    assert compare_closes(alt, neu).rebased_days == (date(2026, 9, 2), date(2026, 9, 3))
+
+
+def test_ein_angebrochener_tag_beweist_nichts() -> None:
+    """Morgens von Hand geholt: ein Bar gespeichert, am Nachmittag kommen
+    dreizehn. Die Nachkorrektur des einen ist kein ganzer Tag."""
+    vergleich = compare_closes(bars(100.0), bars(100.01, 101.0, 102.0))
+
+    assert len(vergleich.deviations) == 1
+    assert not vergleich.rebased
 
 
 def test_ein_anderes_volumen_zaehlt_nicht() -> None:
@@ -86,4 +121,16 @@ def test_die_beschreibung_nennt_anzahl_zeitraum_und_verhaeltnis() -> None:
 
     assert "2 von 3 gemeinsamen Bars" in text
     assert "2026-09-02T13:30:00+00:00 bis 2026-09-02T13:45:00+00:00" in text
+    assert "2.0000 bis 2.0000" in text
+
+
+def test_die_beschreibung_der_tage_nennt_den_splitfaktor() -> None:
+    """Und laesst eine Nachkorrektur an einem anderen Tag aussen vor."""
+    alt = [*bars(158.0, 160.0), *bars(81.0, 82.0, versatz=96)]
+    neu = [*bars(79.0, 80.0), *bars(81.01, 82.0, versatz=96)]
+
+    text = compare_closes(alt, neu).describe_rebased_days()
+
+    assert "1 Handelstage" in text
+    assert "2026-09-02 bis 2026-09-02" in text
     assert "2.0000 bis 2.0000" in text

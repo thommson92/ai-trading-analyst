@@ -431,16 +431,28 @@ class TestSplitnachweis:
     """Der Abgleich in der Ueberlappung (ADR 0075).
 
     Nachgestellt ist der Fall APH vom 2026-09-02: Der Lauf dieses Tages legte
-    bis 13:00 New Yorker Zeit auf altem Niveau ab, der naechste bekam denselben
-    Vormittag halbiert zurueck.
+    bis 13:00 New Yorker Zeit auf altem Niveau ab, der naechste bekam die
+    Vergangenheit halbiert zurueck. Der Vortag steht hier mit einem Bar fuer
+    den ganzen Handelstag.
     """
 
+    VORTAG = datetime(2026, 9, 1, 16, 45, tzinfo=UTC)
     VORMITTAG = datetime(2026, 9, 2, 16, 45, tzinfo=UTC)
     MITTAG = VORMITTAG + timedelta(minutes=15)
 
     @staticmethod
     def _bar(start: datetime, close: float) -> IntradayBar:
         return IntradayBar(start=start, open=close, high=close, low=close, close=close, volume=1.0)
+
+    def _alt(self) -> list[IntradayBar]:
+        return [self._bar(self.VORTAG, 158.0), self._bar(self.VORMITTAG, 158.4)]
+
+    def _halbiert(self) -> list[IntradayBar]:
+        return [
+            self._bar(self.VORTAG, 79.0),
+            self._bar(self.VORMITTAG, 79.2),
+            self._bar(self.MITTAG, 80.06),
+        ]
 
     def _lauf(
         self, bestand: Sequence[IntradayBar], antwort: Sequence[IntradayBar]
@@ -450,57 +462,56 @@ class TestSplitnachweis:
         return use_case.execute((ContractSpec(symbol="APH"),)), repo
 
     def test_eine_neu_bereinigte_antwort_wird_nicht_gespeichert(self) -> None:
-        alt = [self._bar(self.VORMITTAG, 158.4)]
-        bericht, repo = self._lauf(
-            alt, [self._bar(self.VORMITTAG, 79.2), self._bar(self.MITTAG, 80.06)]
-        )
+        bericht, repo = self._lauf(self._alt(), self._halbiert())
 
-        assert list(repo.list_for("APH")) == alt
+        assert list(repo.list_for("APH")) == self._alt()
         assert bericht.stored_bars == 0
         assert [item.symbol for item in bericht.blocked] == ["APH"]
 
     def test_der_grund_nennt_befund_und_handgriff(self) -> None:
-        bericht, _ = self._lauf(
-            [self._bar(self.VORMITTAG, 158.4)],
-            [self._bar(self.VORMITTAG, 79.2), self._bar(self.MITTAG, 80.06)],
-        )
+        bericht, _ = self._lauf(self._alt(), self._halbiert())
 
         fehler = bericht.results[0].error
         assert fehler is not None
-        assert "1 von 1 gemeinsamen Bars" in fehler
+        assert "1 Handelstage mit durchgehend anderem Schlusskurs" in fehler
         assert "2.0000" in fehler
         assert "refetch-bars" in fehler
 
     def test_die_aktie_zaehlt_als_ausfall(self) -> None:
         """Daran haengen Rueckgabewert und Bereitschaftsmeldung."""
-        bericht, _ = self._lauf(
-            [self._bar(self.VORMITTAG, 158.4)], [self._bar(self.VORMITTAG, 79.2)]
-        )
+        bericht, _ = self._lauf(self._alt(), self._halbiert())
 
         assert bericht.results[0].failed
 
     def test_ein_kurssturz_wird_gespeichert(self) -> None:
         """Stimmt die Vergangenheit, ist auch eine Halbierung eine Bewegung."""
         bericht, repo = self._lauf(
-            [self._bar(self.VORMITTAG, 158.4)],
-            [self._bar(self.VORMITTAG, 158.4), self._bar(self.MITTAG, 80.06)],
+            self._alt(), [*self._alt(), self._bar(self.MITTAG, 80.06)]
         )
 
         assert bericht.blocked == ()
-        assert len(repo.list_for("APH")) == 2
+        assert len(repo.list_for("APH")) == 3
 
-    def test_eine_einzige_abweichung_genuegt(self) -> None:
+    def test_eine_einzelne_nachkorrektur_sperrt_nicht(self) -> None:
+        """Gemessen am 2027-01-01: IBKR aendert einzelne Schlusskurse auch ohne
+        Split. Der gespeicherte Wert bleibt, das Neue kommt dazu."""
+        alt = [
+            self._bar(self.VORTAG, 158.0),
+            self._bar(self.VORTAG + timedelta(minutes=15), 158.1),
+            self._bar(self.VORMITTAG, 158.4),
+        ]
         bericht, repo = self._lauf(
-            [self._bar(self.VORMITTAG, 158.4), self._bar(self.MITTAG, 158.5)],
+            alt,
             [
-                self._bar(self.VORMITTAG, 158.4),
-                self._bar(self.MITTAG, 158.51),
-                self._bar(self.MITTAG + timedelta(minutes=15), 158.6),
+                self._bar(self.VORTAG, 158.01),
+                self._bar(self.VORTAG + timedelta(minutes=15), 158.1),
+                self._bar(self.VORMITTAG, 158.39),
+                self._bar(self.MITTAG, 158.6),
             ],
         )
 
-        assert len(bericht.blocked) == 1
-        assert len(repo.list_for("APH")) == 2
+        assert bericht.blocked == ()
+        assert list(repo.list_for("APH")) == [*alt, self._bar(self.MITTAG, 158.6)]
 
     def test_ohne_gemeinsamen_bar_gibt_es_keinen_nachweis(self) -> None:
         """Bisher wurde hier abgelegt und die Luecke nur am Rand erwaehnt."""

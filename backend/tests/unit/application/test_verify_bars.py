@@ -86,7 +86,7 @@ def test_ein_bruch_weit_hinter_der_ueberlappung_faellt_auf() -> None:
         {"APH": beschaedigt}, Anbieter({"APH": reihe(80.0, 79.0, 80.0, 81.0)}), "APH"
     )
 
-    assert ergebnis.deviates
+    assert ergebnis.rebased
     assert ergebnis.comparison is not None
     assert [a.start for a in ergebnis.comparison.deviations] == [
         BEGINN,
@@ -105,7 +105,7 @@ def test_gefragt_wird_der_standardzeitraum() -> None:
 def test_eine_unversehrte_reihe_besteht() -> None:
     (ergebnis,), _ = pruefe({"APH": reihe(1.0, 2.0)}, Anbieter({"APH": reihe(1.0, 2.0)}), "APH")
 
-    assert not ergebnis.deviates
+    assert not ergebnis.rebased
     assert not ergebnis.unverifiable
 
 
@@ -146,7 +146,7 @@ def test_eine_abweichung_wiegt_schwerer_als_die_kuerzung() -> None:
         {"APH": reihe(160.0, 158.0)}, Anbieter({"APH": reihe(80.0, 79.0)[1:]}), "APH", zeitraum=365
     )
 
-    assert ergebnis.deviates
+    assert ergebnis.rebased
     assert not ergebnis.unverifiable
 
 

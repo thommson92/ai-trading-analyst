@@ -425,8 +425,8 @@ class TestFensterAbruf:
 
     def test_ein_bar_der_waehrend_der_antwort_endet_ist_nicht_fertig(self) -> None:
         """Gefragt um 17:14:59,6, geantwortet um 17:15:00,2: Der 17:00-Bar kam
-        als Zwischenstand an. Gespeichert sperrte er am naechsten Tag eine
-        gesunde Reihe (ADR 0075)."""
+        als Zwischenstand an. Gespeichert bliebe er fuer immer stehen (ADR
+        0075, Punkt 7)."""
         uhr = [datetime(2026, 8, 14, 17, 14, 59, 600_000, tzinfo=UTC)]
         laufend = datetime(2026, 8, 14, 17, 0, tzinfo=UTC)
 

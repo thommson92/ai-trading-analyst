@@ -576,7 +576,7 @@ class TestKonfigurationspruefung:
 class TestSicherheitspufferDerBars:
     def test_der_adapter_wartet_so_lange_wie_der_dispatcher(self) -> None:
         """Laenger, und um 12:50 fehlte der letzte Bar der Zielkerze; kuerzer,
-        und halbfertige Schlusskurse sperrten gesunde Reihen (ADR 0075)."""
+        und halbfertige Schlusskurse stuenden im Bestand (ADR 0075)."""
         config = AppConfig(scheduler=SchedulerConfig(safety_buffer_seconds=240))
 
         quelle = build_ibkr_bar_source(config)

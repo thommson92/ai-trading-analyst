@@ -47,8 +47,8 @@ class SymbolVerification:
     error: str | None = None
 
     @property
-    def deviates(self) -> bool:
-        return self.comparison is not None and bool(self.comparison.deviations)
+    def rebased(self) -> bool:
+        return self.comparison is not None and self.comparison.rebased
 
     @property
     def unverifiable(self) -> bool:
@@ -59,7 +59,7 @@ class SymbolVerification:
         """
         return (
             self.comparison is not None
-            and not self.deviates
+            and not self.rebased
             and (self.comparison.common == 0 or self.truncated)
         )
 
@@ -102,7 +102,7 @@ class VerifyBarsUseCase:
     def _verify_one(self, contract: ContractSpec) -> SymbolVerification:
         geliefert = self._bar_source.fetch_intraday_bars(contract)
         if not geliefert:
-            return SymbolVerification(contract.symbol, BarComparison(common=0, deviations=()))
+            return SymbolVerification(contract.symbol, BarComparison(common=0))
         beginn = min(bar.start for bar in geliefert)
         with self._uow_factory() as uow:
             aeltester = uow.intraday_bars.earliest_start(contract.symbol)

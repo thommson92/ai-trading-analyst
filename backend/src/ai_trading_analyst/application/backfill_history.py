@@ -22,8 +22,8 @@ Zwei Eigenschaften machen den Lauf betriebstauglich (ADR 0014, E3):
 
 Und eine schuetzt den Bestand
 ([ADR 0075](../../../../docs/adr/0075-splitnachweis-im-backfill.md)):
-Bevor etwas abgelegt wird, muessen die Schlusskurse der bereits gespeicherten
-Bars mit der Antwort uebereinstimmen. Tun sie es nicht, hat IBKR die
+Bevor etwas abgelegt wird, werden die Schlusskurse der bereits gespeicherten
+Bars mit der Antwort verglichen. Weicht ein ganzer Handelstag ab, hat IBKR die
 Vergangenheit neu bereinigt -- meist nach einem Split --, und angehaengte Bars
 staenden auf einem anderen Preisniveau als der Rest der Reihe.
 """
@@ -224,14 +224,14 @@ def _covered_days(bars: Sequence[IntradayBar], now: datetime) -> int | None:
 def _sperrgrund(stored: Sequence[IntradayBar], delivered: Sequence[IntradayBar]) -> str | None:
     """Warum diese Antwort nicht an den Bestand angehaengt werden darf (ADR 0075).
 
-    ``None`` heisst: Der Nachweis ist erbracht, beide stehen auf demselben
-    Preisniveau.
+    ``None`` heisst: Nichts spricht fuer eine Neubereinigung. Einzelne
+    abweichende Schlusskurse zaehlen nicht, siehe ``compare_closes``.
     """
     vergleich = compare_closes(stored, delivered)
-    if vergleich.deviations:
+    if vergleich.rebased:
         return (
             "Die gespeicherte Kursreihe stimmt nicht mehr mit IBKR ueberein "
-            f"({vergleich.describe_deviations()}). Vermutlich hat IBKR nach einem "
+            f"({vergleich.describe_rebased_days()}). Vermutlich hat IBKR nach einem "
             "Split neu bereinigt. Nichts gespeichert; die Reihe mit 'refetch-bars' "
             "neu holen."
         )

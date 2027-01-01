@@ -751,9 +751,8 @@ class IbAsyncBarSource:
 
         **Gemessen wird vor der Anfrage, nicht nach der Antwort.** Dazwischen
         liegen Sekunden, und in ihnen kann der Bar enden: Er kaeme als
-        Zwischenstand an und gaelte bei der Pruefung als fertig. Seit ADR 0075
-        waere das kein Schoenheitsfehler mehr -- der abweichende Schlusskurs
-        sperrte am naechsten Tag eine gesunde Reihe.
+        Zwischenstand an, gaelte bei der Pruefung als fertig und bliebe fuer
+        immer im Bestand (ADR 0075, Punkt 7).
 
         Derselbe Grund verlangt den **Sicherheitspuffer**: Was IBKR in den
         ersten Minuten nach dem Barende noch nachtraegt, soll nicht schon im

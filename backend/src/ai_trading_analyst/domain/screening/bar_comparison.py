@@ -3,13 +3,18 @@
 IBKR bereinigt Splits zum **Abrufzeitpunkt**. Dieselbe historische Bar hat
 deshalb vor und nach einem Split verschiedene Schlusskurse -- und genau daran
 laesst sich eine Neubereinigung beweisen statt vermuten.
+
+Ein **einzelner** abweichender Schlusskurs beweist dagegen nichts: IBKR
+korrigiert Bars auch ohne Split nachtraeglich, um Bruchteile eines Promilles.
+Der Unterschied liegt nicht in der Groesse, sondern im Muster. Ein Split trifft
+jeden Bar vor seinem Stichtag, eine Nachkorrektur einzelne.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, date, datetime
 
 from .candle_aggregation import IntradayBar
 
@@ -32,34 +37,65 @@ class BarComparison:
     """Der Abgleich zweier Barfolgen ueber ihre gemeinsamen Zeitstempel."""
 
     common: int
-    deviations: tuple[CloseDeviation, ...]
+    deviations: tuple[CloseDeviation, ...] = ()
     """Nach Zeit aufsteigend."""
+    rebased_days: tuple[date, ...] = ()
+    """Handelstage, an denen **jeder** gelieferte Bar gespeichert ist und
+    abweicht, aufsteigend. Der Nachweis einer Neubereinigung."""
+
+    @property
+    def rebased(self) -> bool:
+        return bool(self.rebased_days)
+
+    @property
+    def largest_deviation(self) -> float:
+        """Die groesste relative Abweichung eines Schlusskurses, 0 ohne Befund."""
+        return max((abs(abweichung.ratio - 1) for abweichung in self.deviations), default=0.0)
 
     def describe_deviations(self) -> str:
-        """Anzahl, Zeitraum und Verhaeltnis -- mehr braucht die Diagnose nicht.
-
-        Ein Split trifft **alle** gemeinsamen Bars vor seinem Stichtag mit
-        einem Verhaeltnis weitab von eins, eine Nachkorrektur einzelne mit
-        einem Verhaeltnis nahe eins. Eingeordnet wird das hier bewusst nicht:
-        Dafuer braeuchte es eine Schwelle.
-        """
-        verhaeltnisse = [abweichung.ratio for abweichung in self.deviations]
+        """Alle abweichenden Bars: Anzahl, Zeitraum und Verhaeltnis."""
         return (
             f"{len(self.deviations)} von {self.common} gemeinsamen Bars mit anderem "
             f"Schlusskurs, {self.deviations[0].start.isoformat()} bis "
-            f"{self.deviations[-1].start.isoformat()}, gespeichert/geliefert "
-            f"{min(verhaeltnisse):.4f} bis {max(verhaeltnisse):.4f}"
+            f"{self.deviations[-1].start.isoformat()}, {_verhaeltnis(self.deviations)}"
         )
+
+    def describe_rebased_days(self) -> str:
+        """Die durchgehend abweichenden Handelstage und ihr Verhaeltnis -- bei
+        einem Split der Splitfaktor."""
+        tage = set(self.rebased_days)
+        betroffen = [item for item in self.deviations if _handelstag(item.start) in tage]
+        return (
+            f"{len(self.rebased_days)} Handelstage mit durchgehend anderem Schlusskurs, "
+            f"{self.rebased_days[0].isoformat()} bis {self.rebased_days[-1].isoformat()}, "
+            f"{_verhaeltnis(betroffen)}"
+        )
+
+
+def _verhaeltnis(abweichungen: Sequence[CloseDeviation]) -> str:
+    verhaeltnisse = [abweichung.ratio for abweichung in abweichungen]
+    return f"gespeichert/geliefert {min(verhaeltnisse):.4f} bis {max(verhaeltnisse):.4f}"
+
+
+def _handelstag(start: datetime) -> date:
+    """In UTC gezaehlt -- regulaere US-Handelszeiten liegen ganzjaehrig am
+    selben UTC-Datum."""
+    return start.astimezone(UTC).date()
 
 
 def compare_closes(
     stored: Sequence[IntradayBar], delivered: Sequence[IntradayBar]
 ) -> BarComparison:
-    """Vergleicht die Schlusskurse gleicher Zeitstempel, exakt.
+    """Vergleicht die Schlusskurse gleicher Zeitstempel.
 
-    **Ohne Toleranz.** Beide Zahlen stammen aus derselben Quelle, und die
-    Datenbank gibt ``double precision`` unveraendert zurueck. Eine Toleranz
-    waere die Schwelle, die dieser Vergleich gerade ersetzt.
+    **Ohne Toleranz.** Ob zwei Kurse abweichen, entscheidet Gleichheit; ob das
+    eine Neubereinigung ist, entscheidet, ob ein **ganzer** Handelstag
+    abweicht. Eine Zahl, ab der eine Abweichung zaehlt, gibt es nirgends.
+
+    **Ganz ist ein Tag nur, wenn jeder gelieferte Bar auch gespeichert ist.**
+    Der juengste Tag des Bestands ist meist angebrochen, nach einem Abruf von
+    Hand mitunter mit einem einzigen Bar. Zaehlte er, machte schon dessen
+    Nachkorrektur einen "ganzen Tag" aus.
 
     **Nur der Schlusskurs.** Das Volumen aendert der Anbieter auch ohne Split
     nachtraeglich; es truege nichts zum Nachweis bei.
@@ -68,11 +104,19 @@ def compare_closes(
     gemeinsam = sorted(
         (bar for bar in stored if bar.start in geliefert), key=lambda bar: bar.start
     )
+    abweichungen = tuple(
+        CloseDeviation(start=bar.start, stored=bar.close, delivered=geliefert[bar.start])
+        for bar in gemeinsam
+        if bar.close != geliefert[bar.start]
+    )
+    abweichend = {abweichung.start for abweichung in abweichungen}
+    nicht_durchgehend = {
+        _handelstag(start) for start in geliefert if start not in abweichend
+    }
     return BarComparison(
         common=len(gemeinsam),
-        deviations=tuple(
-            CloseDeviation(start=bar.start, stored=bar.close, delivered=geliefert[bar.start])
-            for bar in gemeinsam
-            if bar.close != geliefert[bar.start]
+        deviations=abweichungen,
+        rebased_days=tuple(
+            sorted({_handelstag(start) for start in abweichend} - nicht_durchgehend)
         ),
     )

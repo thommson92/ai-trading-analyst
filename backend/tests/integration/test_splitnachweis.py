@@ -58,6 +58,10 @@ class SplittendeTws:
 
     ``bereinigt_ab`` ist der Tag, von dem an auch die Zeit **vor** dem Split
     umgerechnet ankommt -- normalerweise der Stichtag selbst.
+
+    Und jeder Tag traegt **eine Nachkorrektur**: Der Bar von 10:15 kommt am Tag
+    selbst einen Cent hoeher an als spaeter. So misst es sich auf dem Server
+    (AAPL: 28 von 6490 Bars), und daran darf keine gesunde Reihe scheitern.
     """
 
     def __init__(self, jetzt: datetime, bereinigt_ab: date = SPLIT_AB) -> None:
@@ -83,6 +87,8 @@ class SplittendeTws:
                 # Vor dem Stichtag um 160, danach um 80 -- ausser IBKR
                 # rechnet die Zeit davor bereits auf das neue Niveau um.
                 kurs = 80.0 + (tag - ERSTER_TAG).days / 100 + index / 100
+                if index == 3 and tag == self.jetzt.astimezone(NEW_YORK).date():
+                    kurs += 0.01
                 if tag < SPLIT_AB and not neu_bereinigt:
                     kurs *= 2
                 bars.append(
@@ -155,7 +161,7 @@ class TestLebenszyklus:
         for tag in (date(2026, 9, 3), date(2026, 9, 4)):
             ergebnis = tageslauf(uow_factory, tag)
             assert ergebnis.blocked
-            assert "2.0000 bis 2.0000" in (ergebnis.error or "")
+            assert "bis 2026-09-01, gespeichert/geliefert 2.0000" in (ergebnis.error or "")
             assert bestand(uow_factory) == vor_dem_split
 
         jetzt = new_york(date(2026, 9, 4), 18)
@@ -166,6 +172,20 @@ class TestLebenszyklus:
         assert groesster_sprung(bestand(uow_factory)) < 1.01
 
         assert not tageslauf(uow_factory, date(2026, 9, 7)).failed
+
+    def test_taegliche_nachkorrekturen_sperren_nichts(self, uow_factory: UowFactory) -> None:
+        """Drei Wochen Tageslaeufe ohne Split: Jeder gespeicherte Tag enthaelt
+        einen Schlusskurs, den IBKR spaeter anders nennt."""
+        for tag in handelstage(date(2026, 6, 19)):
+            assert not tageslauf(uow_factory, tag).blocked
+
+        jetzt = new_york(date(2026, 6, 19), 18)
+        (pruefung,) = VerifyBarsUseCase(
+            SplittendeTws(jetzt), uow_factory, default_days=365, now=lambda: jetzt
+        ).execute((APH,))
+        assert pruefung.comparison is not None
+        assert len(pruefung.comparison.deviations) == 14
+        assert not pruefung.rebased
 
     def test_eine_einen_tag_verspaetete_bereinigung_faellt_am_folgetag_auf(
         self, uow_factory: UowFactory
@@ -202,7 +222,10 @@ class TestLebenszyklus:
         )
         (vorher,) = pruefung.execute((APH,))
         assert vorher.comparison is not None
-        assert vorher.comparison.deviations[-1].start == new_york(date(2026, 9, 2), 12, 45)
+        # Der 2. September ist nur vormittags auf altem Niveau, also kein ganzer
+        # Tag mehr. Der letzte ganze ist der Tag davor.
+        assert vorher.comparison.rebased_days[0] == ERSTER_TAG
+        assert vorher.comparison.rebased_days[-1] == date(2026, 9, 1)
 
         RefetchBarsUseCase(
             SplittendeTws(jetzt), uow_factory, target_years=1, now=lambda: jetzt
@@ -210,7 +233,7 @@ class TestLebenszyklus:
         (nachher,) = pruefung.execute((APH,))
         assert nachher.comparison is not None
         assert nachher.comparison.common > 0
-        assert not nachher.deviates
+        assert not nachher.rebased
 
 
 class TestErsetzenInDerDatenbank:
@@ -357,8 +380,13 @@ class TestKommandos:
         assert main(refetch) == 0
         assert "ersetzt" in capsys.readouterr().out
 
+        # Ein spaeterer Tag, damit die Nachkorrektur des juengsten sichtbar ist.
+        tws.jetzt = new_york(date(2026, 9, 22), 18)
         assert main(verify) == 0
-        assert "ok" in capsys.readouterr().out
+        ausgabe = capsys.readouterr().out
+        assert "ok" in ausgabe
+        assert "1 einzeln nachkorrigiert (hoechstens 0.01" in ausgabe
+        assert "Groesste einzelne Nachkorrektur: 0.01" in ausgabe
 
     def test_ein_abriss_ergibt_rueckgabewert_1_und_aendert_nichts(
         self, config: str, tws: SplittendeTws, uow_factory: UowFactory
