@@ -11,6 +11,7 @@ from ai_trading_analyst.domain.analysis import (
     RepeatSuppressionParameters,
     RunStatus,
     Stock,
+    StockProcessingError,
     StockScreeningOutcome,
 )
 from ai_trading_analyst.domain.screening import (
@@ -98,6 +99,27 @@ class TestSperrstatus:
 
         assert uebersicht is not None
         assert uebersicht.suppressed == ()
+
+    def test_eine_gescheiterte_nachpruefung_gilt_nicht_als_gesperrt(self) -> None:
+        """ADR 0081: Die Aktie steht bereits unter den Fehlern."""
+        runs, results, uow = aufbau()
+        frueher = lauf(START - timedelta(days=2))
+        heute = lauf(START)
+        runs.add(frueher)
+        runs.add(heute)
+        for symbol in ("NVDA", "KLAC"):
+            results.add(ergebnis(frueher, symbol, ScreeningStatus.CANDIDATE, frueher.started_at))
+        results.add(ergebnis(heute, "AAPL", ScreeningStatus.NOT_CANDIDATE, heute.started_at))
+        uow.processing_errors.add(
+            StockProcessingError(heute.id, "KLAC", "keine Kerzen", heute.started_at)
+        )
+
+        uebersicht = ReadRunOverviewUseCase(
+            lambda: uow, repeat_suppression=RepeatSuppressionParameters(window_days=7)
+        ).execute(heute.id)
+
+        assert uebersicht is not None
+        assert [s.symbol for s in uebersicht.suppressed] == ["NVDA"]
 
     def test_der_laufende_tag_sperrt_nicht(self) -> None:
         runs, results, uow = aufbau()

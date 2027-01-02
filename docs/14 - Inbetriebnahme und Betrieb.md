@@ -874,18 +874,24 @@ Zwei Arten von Meldungen kommen künftig an:
 
 - **Ausgefallener Lauf** — Handelstag, Kerzenzeitpunkt, Ursache. Keine Kurse,
   keine Analyseergebnisse (ADR 0024).
-- **Erfolgreicher Lauf** — Anzahl der Kandidaten, je Kandidat Symbol,
-  Signaltypen, **beide Scores und die Empfehlungsstufe**, das
-  Fehlsignalrisiko als Stufe und der Hinweis auf einen unbekannten
-  Berichtstermin. Sortiert nach Swing-Score absteigend, damit bei einer
-  Kürzung die besten Kandidaten stehen bleiben.
-  **Keine Kurse, keine Kennzahlen, kein Freitext, kein Link**
-  ([ADR 0047](adr/0047-scores-in-der-ergebnismeldung.md), das
-  [ADR 0040](adr/0040-inhalt-der-ergebnismeldung.md) in genau diesem Punkt
-  ablöst).
+- **Erfolgreicher Lauf** — Anzahl der Kandidaten, der Link zum Lauf im
+  Dashboard, je Kandidat Symbol, Wende-Punkte, Zahl der Kaufsignale,
+  **beide Scores und die Empfehlungsstufe**, das Fehlsignalrisiko als Stufe,
+  der Hinweis auf einen unbekannten Berichtstermin und der Put-Vorschlag.
+  Sortiert nach Swing-Score absteigend, damit bei einer Kürzung die besten
+  Kandidaten stehen bleiben.
+  Genannt werden nur Kandidaten **ab drei Wende-Punkten**
+  ([ADR 0081](adr/0081-meldung-ab-drei-wendepunkten.md)); alle anderen sind
+  gespeichert und stehen im Dashboard unter „Nicht gemeldet, zu wenige
+  Wende-Punkte“. Die Schwelle steht in `notifications.min_turning_points`.
+  Was sonst in der Meldung steht und was nicht, legen
+  [ADR 0055](adr/0055-put-vorschlag-und-signalzahl-in-der-ergebnismeldung.md) und
+  [ADR 0065](adr/0065-oberflaechen-build-im-exportschritt-und-dashboard-link.md)
+  fest.
 
-Ein Lauf ohne Kandidaten meldet sich nicht, solange
-`notifications.send_when_no_candidates` auf `false` steht.
+Ein Lauf ohne Kandidaten ab der Schwelle meldet sich nicht, solange
+`notifications.send_when_no_candidates` auf `false` steht. Nach der Messung in
+ADR 0081 trifft das etwa jeden vierten Handelstag.
 
 ---
 
@@ -3056,6 +3062,8 @@ Findet `git pull` einen lokalen Diff in `config/default.yaml`, wurde auf dem
 Server konfiguriert statt in der Aufgabenplanung — siehe Stufe G.
 
 Ein neuer Export wird ohne Neustart ausgeliefert — der Dienst liest die
-Dateien bei jeder Anfrage. Neu starten muss man ihn nur, wenn `frontend\out`
-beim Start des Dienstes noch **gar nicht** existierte: Dann ist das
-Dashboard nicht eingehängt, und die API antwortet allein.
+Dateien bei jeder Anfrage. Neu starten muss man ihn in zwei Fällen: wenn sich
+das **Backend** geändert hat, denn der laufende Dienst antwortet sonst weiter mit
+dem alten Stand, und wenn `frontend\out` beim Start des Dienstes noch **gar
+nicht** existierte. Dann ist das Dashboard nicht eingehängt, und die API
+antwortet allein.

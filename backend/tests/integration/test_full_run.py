@@ -104,6 +104,7 @@ def test_vollstaendiger_fixture_basierter_lauf_ist_teilweise_erfolgreich(
         _TECHNICAL_PARAMS,
         _BACKTEST_PARAMS,
         scoring_params,
+        min_turning_points=0,
     )
 
     summary = use_case.execute()
@@ -191,6 +192,7 @@ def test_vollstaendiges_scheitern_vor_screeningbeginn_wird_nicht_teilweise_persi
         _TECHNICAL_PARAMS,
         _BACKTEST_PARAMS,
         scoring_params,
+        min_turning_points=0,
     )
 
     summary = use_case.execute()
@@ -240,6 +242,7 @@ def test_der_lauf_legt_die_abgerufenen_rohnotierungen_ab(
         _TECHNICAL_PARAMS,
         _BACKTEST_PARAMS,
         scoring_params,
+        min_turning_points=0,
     )
 
     summary = use_case.execute()

@@ -133,7 +133,9 @@ screening:
 repeat_suppression:
   # Wiederholsperre des Tageslaufs (ADR 0054): Ein Symbol, dessen letzte
   # volle Analyse in das Fenster faellt, wird komplett uebersprungen --
-  # weder analysiert noch gemeldet. Das Fenster zaehlt in Kalendertagen
+  # weder analysiert noch gemeldet. Ausgenommen sind Kandidaten, die unter
+  # 'notifications.min_turning_points' blieben: Ihre Signale und Punkte
+  # werden taeglich nachgeprueft (ADR 0081). Das Fenster zaehlt in Kalendertagen
   # der Boersenzeit, schliesst den Analysetag mit ein und klammert den
   # laufenden Tag aus: Tag 0 analysiert, Tag 7 wieder dran -- und ein
   # Wiederholungslauf desselben Tages (Dispatcher-Retry nach Absturz)
@@ -497,6 +499,11 @@ scheduler:
 
 notifications:
   send_when_no_candidates: false
+  # Gemeldet wird ein Kandidat erst ab dieser Zahl von Wende-Punkten, 0 bis 5
+  # (ADR 0081). Alle uebrigen werden ebenso vollstaendig analysiert und stehen
+  # im Dashboard. Drei ist die gemessene Schwelle (ADR 0080); mehr Punkte sind
+  # danach nicht besser. 0 meldet jeden Kandidaten.
+  min_turning_points: 3
   # Ausgeliefert bewusst 'dry_run' -- der Kanal ist seit ADR 0024 Telegram,
   # aber ein produktiver Server soll ihn ueber das Argument in der
   # Aufgabenplanung scharf schalten, nicht ueber diese Datei (dasselbe Muster

@@ -64,6 +64,35 @@ describe('Der Kandidatenbericht', () => {
     expect(screen.getAllByText('42').length).toBeGreaterThan(0);
   });
 
+  it('zeigt Wende-Punkte und Merkmale, aber nur, wenn der Bericht sie kennt', () => {
+    const { rerender } = render(<Berichtsseite dokument={DOKUMENT} />);
+    expect(screen.queryByText('Wende-Punkte (deterministisch)')).toBeNull();
+
+    const neu = structuredClone(bericht) as unknown as {
+      abschnitte: { TECHNISCHE_LAGE: { inhalt: Record<string, unknown> } };
+    };
+    neu.abschnitte.TECHNISCHE_LAGE.inhalt.wende_punkte = {
+      version: 'wende-punkte-1.0',
+      points: 4,
+      notification_threshold: 3,
+      features: {
+        lowest_rsi: 28.4,
+        decline_atr: 9.1,
+        rsi_lead: 11.2,
+        room_atr: 6.3,
+        efficiency: 0.08,
+      },
+    };
+    rerender(<Berichtsseite dokument={neu as unknown as ReportDocument} />);
+
+    const karte = screen.getByText('Wende-Punkte (deterministisch)').closest('section');
+    const werte = Array.from(karte?.querySelectorAll('.kennzahl-wert') ?? []).map(
+      (e) => e.textContent,
+    );
+    expect(werte).toEqual(['4', '28.4', '9.1 ATR', '11.2', '6.3 ATR', '0.08']);
+    expect(screen.getByText('gemeldet ab 3')).toBeTruthy();
+  });
+
   it('haelt den Reiter in der Adresse fest', () => {
     render(<Berichtsseite dokument={DOKUMENT} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Optionen' }));

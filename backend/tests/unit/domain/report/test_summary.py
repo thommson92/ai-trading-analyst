@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from ai_trading_analyst.domain.earnings import EarningsFilterStatus
 from ai_trading_analyst.domain.options import OptionsStatus
 from ai_trading_analyst.domain.report import as_document, build_report, extract_summary_fields
+from ai_trading_analyst.domain.technical import TurningPoints, TurningPointsRating
 from tests.unit.domain.report.conftest import (
     make_earnings,
     make_options,
@@ -83,3 +84,25 @@ class TestFremdeDokumente:
         doc = dokument(options=make_options())
         doc["abschnitte"]["PUT_STRATEGIEN"]["inhalt"]["vorschlaege"][0].pop("strike")
         assert extract_summary_fields(doc).put_suggestion is None
+
+
+class TestWendePunkte:
+    """ADR 0081: Die Liste sagt, ob ein Kandidat gemeldet wurde."""
+
+    def test_liest_punktzahl_schwelle_und_ob_sie_reicht(self) -> None:
+        merkmale = TurningPoints(20.0, 12.0, 1.0, 1.0, 0.1)
+        kurz = extract_summary_fields(
+            dokument(
+                technical=make_technical(),
+                turning_points=TurningPointsRating("wende-punkte-1.0", 2, merkmale, 3),
+            )
+        )
+
+        assert (kurz.turning_points, kurz.notification_threshold) == (2, 3)
+        assert kurz.below_threshold
+
+    def test_ein_bericht_ohne_punkte_galt_als_gemeldet(self) -> None:
+        kurz = extract_summary_fields(dokument(technical=make_technical()))
+
+        assert kurz.turning_points is None
+        assert not kurz.below_threshold

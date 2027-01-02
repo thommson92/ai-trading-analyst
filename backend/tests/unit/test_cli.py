@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import csv
 import os
+import shutil
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
@@ -107,6 +108,7 @@ from ai_trading_analyst.domain.technical import (
 )
 from ai_trading_analyst.infrastructure.ibkr.calendar import parse_liquid_hours
 from ai_trading_analyst.observability import configure_logging
+from tests.unit.domain.report.test_notification import kandidat, zusammenfassung
 
 
 def _outcome(lauf_id: uuid.UUID, symbol: str) -> StockScreeningOutcome:
@@ -1212,6 +1214,29 @@ class TestVollstaendigkeitDesLaufs:
             require_complete_enough(self._zusammenfassung(0, 0), 0.9)
 
 
+class TestAusgabeDesTageslaufs:
+    def test_trennt_gemeldete_und_nur_gespeicherte_kandidaten(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """ADR 0081: Das Protokoll soll niemanden als gemeldet ausweisen, der
+        unter der Schwelle blieb."""
+        cli._print_daily_analysis(
+            zusammenfassung(
+                kandidat("DREI", swing=7.0, investment=5.0, punkte=3),
+                kandidat("ZWEI", swing=8.0, investment=5.0, punkte=2),
+                kandidat("UNKLAR", swing=6.0, investment=5.0, punkte=None),
+            ),
+            3,
+        )
+
+        zeilen = capsys.readouterr().out.splitlines()
+        assert "3 Kandidaten" in zeilen[0]
+        assert zeilen[1:] == [
+            "Kandidaten: DREI, UNKLAR",
+            "Unter 3 Wende-Punkten, nur gespeichert: ZWEI",
+        ]
+
+
 class TestDispatchAnbieterUebersteuerung:
     """Der taegliche Lauf schaltet Earnings-Filter und Research Agent ueber
     Argumente scharf, nicht ueber die ausgelieferte Konfiguration.
@@ -1873,12 +1898,96 @@ class TestExportBarsSchreiben:
     def test_das_format_liest_der_golden_master_wieder_ein(self, tmp_path: Path) -> None:
         """Sonst waere der Weg 'Server-Ausschnitt in den Golden Master' offen
         beschrieben, aber nirgends belegt."""
-        from tests.golden.pipeline import read_bars
+        from ai_trading_analyst.infrastructure.bar_files import read_bar_file
 
         datei = export_bars_to_csv(tmp_path, "AAPL", self._bars(), None)
 
         assert datei is not None
-        assert read_bars(datei) == tuple(self._bars())
+        assert read_bar_file(datei) == tuple(self._bars())
+
+
+class TestMeasurePutsKommando:
+    """Die Messung der Wende-Punkte auf exportierten Dateien (ADR 0080)."""
+
+    BARS = Path(__file__).resolve().parents[1] / "golden" / "data"
+
+    def test_smoke_ueber_die_eingefrorenen_reihen(
+        self, projekt: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Ohne Datenbank und ohne TWS, bis zur geschriebenen Datei."""
+        ordner = tmp_path / "bars"
+        ordner.mkdir()
+        for name, ziel in (("synthetic-trend", "aaa"), ("synthetic-trend", "spy")):
+            shutil.copy(self.BARS / f"{name}.bars.csv", ordner / f"{ziel}.bars.csv")
+        kurszeilen = (ordner / "aaa.bars.csv").read_text(encoding="utf-8").splitlines()[1:]
+        tage = sorted({zeile[:10] for zeile in kurszeilen})
+        (ordner / "VIX.daily.csv").write_text(
+            "\n".join(["date,close", *(f"{tag},17.5" for tag in tage)]), encoding="utf-8"
+        )
+        ausgabe = tmp_path / "trades.csv"
+
+        exit_code = main(
+            [
+                "--config", str(write_config(projekt, provider="fixture")),
+                "measure-puts", "--bars", str(ordner), "--output", str(ausgabe),
+            ]
+        )
+
+        bericht = capsys.readouterr().out
+        with ausgabe.open(encoding="utf-8", newline="") as datei:
+            zeilen = list(csv.DictReader(datei))
+        assert exit_code == 0
+        assert "1 Aktien" in bericht and "S&P 500 (SPY): vorhanden" in bericht
+        assert "MODELLIERT" in bericht
+        assert f"{len(zeilen)} simulierte Put-Verkaeufe" in bericht
+        assert {zeile["symbol"] for zeile in zeilen} == {"AAA"}
+        assert zeilen[-1]["punkte"] in {"0", "1", "2", "3", "4", "5"}
+        assert zeilen[-1]["markt_trend_40"] == zeilen[-1]["aktie_trend_40"] != ""
+        assert "VIX: vorhanden, bei 0 Einstiegen unbekannt" in bericht
+        assert (zeilen[-1]["vix"], zeilen[-1]["vix_rang"]) == ("17.5", "0.0")
+
+    def test_eine_kaputte_vix_datei_bricht_sofort_ab(
+        self, projekt: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        shutil.copy(self.BARS / "synthetic-trend.bars.csv", tmp_path / "aaa.bars.csv")
+        (tmp_path / "VIX.daily.csv").write_text("Unsinn", encoding="utf-8")
+
+        exit_code = main(
+            [
+                "--config", str(write_config(projekt, provider="fixture")),
+                "measure-puts", "--bars", str(tmp_path),
+            ]
+        )
+
+        assert exit_code == 2
+        assert "VIX.daily.csv" in capsys.readouterr().err
+
+    def test_ein_vertippter_ausschluss_bricht_ab(
+        self, projekt: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Sonst liefe die beschaedigte Reihe still in die Messung."""
+        exit_code = main(
+            [
+                "--config", str(write_config(projekt, provider="fixture")),
+                "measure-puts", "--bars", str(self.BARS), "--exclude", "AHP",
+            ]
+        )
+
+        assert exit_code == 2
+        assert "AHP" in capsys.readouterr().err
+
+    def test_ein_verzeichnis_ohne_kurse_bricht_ab(
+        self, projekt: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        exit_code = main(
+            [
+                "--config", str(write_config(projekt, provider="fixture")),
+                "measure-puts", "--bars", str(tmp_path),
+            ]
+        )
+
+        assert exit_code == 2
+        assert ".bars.csv" in capsys.readouterr().err
 
 
 class TestDeepenHistoryKommando:

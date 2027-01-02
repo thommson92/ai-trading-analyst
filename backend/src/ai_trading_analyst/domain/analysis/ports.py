@@ -583,7 +583,8 @@ class ScreeningResultRepository(Protocol):
         scheitern. Gezaehlt wird ``since <= evaluated_at < until``; die obere
         Grenze klammert den laufenden Handelstag aus, damit ein
         Wiederholungslauf desselben Tages die Zeilen eines abgebrochenen
-        Laufs nicht als Sperre sieht.
+        Laufs nicht als Sperre sieht. Der Anker sagt auch, ob die Analyse
+        unter der Meldeschwelle blieb (ADR 0081).
         """
         ...
 

@@ -1,10 +1,14 @@
-"""Wiederholsperre des Tageslaufs (ADR 0054).
+"""Wiederholsperre des Tageslaufs (ADR 0054, ADR 0081).
 
 Ein Symbol, dessen letzte volle Analyse in das Sperrfenster faellt, wird vom
 Lauf komplett uebersprungen: keine Signalpruefung, keine Analyse, keine
 Zeile in Ergebnis und Meldung. Anker ist die letzte volle Analyse -- ein
 unterdruecktes Wiederauftreten erzeugt keine neue Analysezeile und
 verlaengert die Sperre deshalb nicht.
+
+Blieb diese Analyse unter der Meldeschwelle, prueft der Lauf Signale und
+Punkte weiter und rechnet erst dann wieder voll, wenn die Schwelle erreicht
+ist (ADR 0081).
 """
 
 from __future__ import annotations
@@ -38,6 +42,9 @@ class CandidateAnalysisAnchor:
 
     evaluated_at: datetime
     analysis_run_id: UUID
+    below_threshold: bool = False
+    """Die Analyse blieb unter der Meldeschwelle und wurde nicht gemeldet.
+    Solche Symbole prueft der Lauf weiter auf ihre Punkte (ADR 0081)."""
 
 
 def suppression_window(

@@ -127,39 +127,6 @@ def available_cases() -> tuple[GoldenCase, ...]:
     )
 
 
-def read_bars(path: Path) -> tuple[IntradayBar, ...]:
-    """Liest die eingefrorenen Bars.
-
-    Format: ``start,open,high,low,close,volume`` mit ISO-8601-Zeitstempel
-    samt Zeitzone -- dasselbe, was ``cli export-bars`` schreibt. CSV, damit
-    ein Unterschied im Diff sichtbar bleibt und die Datei sich mit
-    gewoehnlichen Werkzeugen ansehen laesst.
-    """
-    zeilen = path.read_text(encoding="utf-8").splitlines()
-    if not zeilen or zeilen[0] != "start,open,high,low,close,volume":
-        raise ValueError(f"{path.name} hat keine erkennbare Kopfzeile")
-    bars = []
-    for zeile in zeilen[1:]:
-        if not zeile.strip():
-            continue
-        start, *werte = zeile.split(",")
-        zeitpunkt = datetime.fromisoformat(start)
-        if zeitpunkt.tzinfo is None:
-            raise ValueError(f"{path.name}: naiver Zeitstempel {start!r}")
-        offen, hoch, tief, schluss, volumen = (float(wert) for wert in werte)
-        bars.append(
-            IntradayBar(
-                start=zeitpunkt,
-                open=offen,
-                high=hoch,
-                low=tief,
-                close=schluss,
-                volume=volumen,
-            )
-        )
-    return tuple(bars)
-
-
 def write_bars(path: Path, bars: Sequence[IntradayBar]) -> None:
     zeilen = ["start,open,high,low,close,volume"]
     zeilen.extend(

@@ -117,6 +117,7 @@ def build_report(
         earnings=outcome.earnings,
         backtest=outcome.backtest,
         technical=outcome.technical,
+        turning_points=outcome.turning_points,
         technical_assessment=outcome.technical_assessment,
         research=outcome.research,
         fundamentals=outcome.fundamentals,
@@ -177,6 +178,13 @@ def _pruefe_technik(outcome: StockScreeningOutcome, luecken: _Luecken) -> None:
     elif not snapshot.zones:
         luecken.fehlt(
             ReportSection.ZONEN, "keine belastbare Unterstuetzung oder Widerstand gefunden"
+        )
+
+    punkte = outcome.turning_points
+    if punkte is not None and punkte.points is None:
+        luecken.eingeschraenkt(
+            ReportSection.TECHNISCHE_LAGE,
+            "Wende-Punkte unbekannt -- die Kerzenhistorie reicht dafuer nicht",
         )
 
     einordnung = outcome.technical_assessment

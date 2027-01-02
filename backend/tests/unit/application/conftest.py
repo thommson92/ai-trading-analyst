@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from types import TracebackType
 from typing import Self
@@ -109,6 +110,23 @@ def make_series(length: int, *, candidate: bool) -> CandleSeries:
     if candidate:
         indicators[-1] = _CANDIDATE_INDICATORS
     return CandleSeries(candles=candles, indicators=tuple(indicators))
+
+
+def make_rated_series(*, candidate: bool, many_points: bool) -> CandleSeries:
+    """70 Kerzen mit Docht, damit es Wende-Punkte gibt (ADR 0081).
+
+    Ein Kandidat bekommt den Punkt fuer den RSI-Vorsprung. ``many_points``
+    legt drei dazu: ein fernes Hoch (Rueckgang und Platz) und einen tiefen
+    RSI acht Kerzen vor der Entscheidung -- zusammen vier.
+    """
+    length, hoch_index, tief_index = 70, 12, 62
+    flach = make_series(length, candidate=candidate)
+    kerzen = [replace(kerze, high=101.0, low=99.0) for kerze in flach.candles]
+    indikatoren = list(flach.indicators)
+    if many_points:
+        kerzen[hoch_index] = replace(kerzen[hoch_index], high=140.0)
+        indikatoren[tief_index] = replace(indikatoren[tief_index], rsi=34.0, rsi_ma=33.0)
+    return CandleSeries(candles=tuple(kerzen), indicators=tuple(indikatoren))
 
 
 def make_incomplete_series(length: int) -> CandleSeries:
@@ -418,7 +436,12 @@ class FakeScreeningResultRepository:
             bisher = juengste.get(outcome.stock.symbol)
             if bisher is None or outcome.evaluated_at > bisher.evaluated_at:
                 juengste[outcome.stock.symbol] = CandidateAnalysisAnchor(
-                    evaluated_at=outcome.evaluated_at, analysis_run_id=outcome.analysis_run_id
+                    evaluated_at=outcome.evaluated_at,
+                    analysis_run_id=outcome.analysis_run_id,
+                    below_threshold=(
+                        outcome.turning_points is not None
+                        and outcome.turning_points.below_threshold
+                    ),
                 )
         return juengste
 

@@ -99,7 +99,9 @@ from ai_trading_analyst.domain.technical import (
     TechnicalAssessment,
     TechnicalAssessmentStatus,
     TechnicalSnapshot,
+    TurningPointsRating,
     compute_technical_snapshot,
+    rate_turning_points,
 )
 from ai_trading_analyst.observability.logging_setup import get_logger
 from ai_trading_analyst.observability.secret_redaction import redact_registered
@@ -162,6 +164,7 @@ class _PreparedOutcome:
     result: ScreeningResult
     decision_index: int
     evaluated_at: datetime
+    turning_points: TurningPointsRating | None
     technical: TechnicalSnapshot | None
     fundamentals: FundamentalSnapshot | None
     analysts: AnalystRecommendations | None
@@ -180,6 +183,16 @@ class _PreparedError:
 
 
 _PreparedItem = _PreparedOutcome | _PreparedError
+
+
+@dataclass
+class _StillSuppressed:
+    """Ein nachgeprueftes Symbol, das die Meldeschwelle weiter nicht erreicht
+    (ADR 0081). Es hinterlaesst keine Zeile; die Kerzenserie geht trotzdem in
+    den Vorrat fuer den Export."""
+
+    stock: Stock
+    series: CandleSeries
 
 
 class StaleDataError(RuntimeError):
@@ -239,6 +252,9 @@ class RunAnalysisUseCase:
         technical_params: TechnicalAnalysisParameters,
         backtest_params: BacktestParameters,
         scoring_params: ScoringParameters,
+        # Ohne Vorgabewert: Fiele die Angabe im Tageslauf weg, meldete er
+        # still wieder jeden Kandidaten (ADR 0081).
+        min_turning_points: int,
         expected_last_candle: datetime | None = None,
         agent_concurrency: AgentConcurrency | None = None,
         app_version: str = "",
@@ -288,6 +304,9 @@ class RunAnalysisUseCase:
         """``None`` heisst Sperre aus -- fuer manuelle Aufrufer und Tests,
         die keinen Bestand kennen. Der Tageslauf reicht die konfigurierten
         Parameter herein (ADR 0054)."""
+        self._min_turning_points = min_turning_points
+        """Ab wie vielen Wende-Punkten ein Kandidat gemeldet wird (ADR 0081).
+        ``0`` meldet jeden."""
 
     def _require_expected_candle(self, series: CandleSeries, decision_index: int) -> None:
         """Ist die juengste Kerze die, um die es geht?
@@ -315,11 +334,17 @@ class RunAnalysisUseCase:
                 "die Daten des laufenden Handelstages."
             )
 
-    def _ohne_kuerzlich_analysierte(
+    def _ohne_kuerzlich_gemeldete(
         self, stocks: Sequence[Stock], started_at: datetime
-    ) -> Sequence[Stock]:
+    ) -> tuple[Sequence[Stock], frozenset[str]]:
         """Die Wiederholsperre (ADR 0054): kuerzlich voll analysierte Symbole
         verlassen den Lauf, bevor irgendetwas fuer sie gerechnet wird.
+
+        Der zweite Wert nennt die Symbole, deren letzte Analyse unter der
+        Meldeschwelle blieb (ADR 0081). Sie bleiben im Lauf, aber nur zur
+        Nachpruefung: ``_prepare_stock`` nimmt sie heraus, solange sie die
+        Schwelle nicht erreichen. Sonst kaeme eine Aktie, die heute einen und
+        uebermorgen drei Punkte hat, nie in die Meldung.
 
         Der Anker ist die letzte volle Analyse; ein hier unterdruecktes
         Wiederauftreten erzeugt keine neue Analysezeile und verlaengert die
@@ -331,7 +356,7 @@ class RunAnalysisUseCase:
         als Sperre.
         """
         if self._repeat_suppression is None:
-            return stocks
+            return stocks, frozenset()
         # Vom gespeicherten Startzeitpunkt des Laufs, nicht von jetzt: Genau
         # daraus rekonstruiert die Laufansicht die Sperre spaeter (ADR 0062),
         # und beide sollen dasselbe Fenster sehen -- auch wenn der Abruf der
@@ -339,14 +364,22 @@ class RunAnalysisUseCase:
         heute = started_at.astimezone(ZoneInfo(self._market_timezone))
         fenster = suppression_window(heute, self._repeat_suppression)
         if fenster is None:
-            return stocks
+            return stocks, frozenset()
         seit, bis = fenster
 
         with self._uow_factory() as uow:
             juengste = uow.screening_results.latest_candidate_analyses(since=seit, until=bis)
 
-        gesperrt = [stock for stock in stocks if stock.symbol in juengste]
-        verbleibend = [stock for stock in stocks if stock.symbol not in juengste]
+        nachzupruefen = frozenset(
+            symbol for symbol, anker in juengste.items() if anker.below_threshold
+        )
+        gesperrt = [
+            stock
+            for stock in stocks
+            if stock.symbol in juengste and stock.symbol not in nachzupruefen
+        ]
+        gesperrte_symbole = {stock.symbol for stock in gesperrt}
+        verbleibend = [stock for stock in stocks if stock.symbol not in gesperrte_symbole]
         for stock in gesperrt:
             _logger.info(
                 "Wiederholsperre: %s wird uebersprungen -- zuletzt voll analysiert am %s",
@@ -360,7 +393,7 @@ class RunAnalysisUseCase:
                 len(stocks),
                 self._repeat_suppression.window_days,
             )
-        return verbleibend
+        return verbleibend, nachzupruefen
 
     def execute(self) -> AnalysisRunSummary:
         run = AnalysisRun(id=uuid4(), status=RunStatus.RUNNING, started_at=datetime.now(UTC))
@@ -383,7 +416,7 @@ class RunAnalysisUseCase:
                 uow.commit()
             return AnalysisRunSummary(run=run)
 
-        stocks = self._ohne_kuerzlich_analysierte(stocks, run.started_at)
+        stocks, nachzupruefen = self._ohne_kuerzlich_gemeldete(stocks, run.started_at)
 
         # Die GEFILTERTE Zahl (ADR 0054): Der Laufdatensatz beschreibt, was
         # der Lauf gerechnet hat -- completion_ratio, Meldungstext und die
@@ -402,10 +435,13 @@ class RunAnalysisUseCase:
         # Reihenfolge von ``outcomes``/``errors`` unveraendert, unabhaengig
         # davon, welche Recherche zuerst fertig wurde.
         with gemessen(_logger, "phase_1_screening", aktien=len(stocks)) as messwerte:
-            prepared = [self._prepare_stock(stock) for stock in stocks]
+            screened = [
+                self._prepare_stock(stock, nur_ab_schwelle=stock.symbol in nachzupruefen)
+                for stock in stocks
+            ]
             messwerte["kandidaten"] = sum(
                 1
-                for item in prepared
+                for item in screened
                 if isinstance(item, _PreparedOutcome)
                 and item.result.status == ScreeningStatus.CANDIDATE
             )
@@ -417,9 +453,21 @@ class RunAnalysisUseCase:
         # Phase 1b Kurs und Datum der Entscheidungskerze daraus nimmt; der
         # Vorrat verweist auf dieselben Objekte und kostet keinen Speicher.
         if self._kerzenvorrat is not None:
-            for item in prepared:
-                if isinstance(item, _PreparedOutcome):
+            for item in screened:
+                if not isinstance(item, _PreparedError):
                     self._kerzenvorrat.lege_ab(item.stock.symbol, item.series)
+
+        prepared = [item for item in screened if not isinstance(item, _StillSuppressed)]
+        if len(prepared) < len(screened):
+            # Wer nachgeprueft und nicht wieder aufgenommen wurde, gilt weiter
+            # als gesperrt und zaehlt deshalb nicht als gerechnet (ADR 0081).
+            run.number_of_stocks = len(prepared)
+            _logger.info(
+                "Wiederholsperre: %d nicht gemeldete Symbole nachgeprueft, %d bleiben unter "
+                "der Meldeschwelle",
+                sum(1 for stock in stocks if stock.symbol in nachzupruefen),
+                len(screened) - len(prepared),
+            )
 
         with gemessen(_logger, "phase_1b_optionen") as messwerte:
             messwerte["kandidaten"] = self._evaluate_options_for_candidates(prepared)
@@ -476,14 +524,18 @@ class RunAnalysisUseCase:
         """
         if self._notifier is None:
             return
-        if not summary.run.candidates_found and not self._notify_without_candidates:
+        zu_melden = any(outcome.belongs_in_notification for outcome in summary.outcomes)
+        if not zu_melden and not self._notify_without_candidates:
             return
         try:
             # Auch das Rendern gehoert hinein: Der Docstring sagt, dass der
             # Kanal den Lauf nicht nachtraeglich scheitern laesst, und das
             # Ergebnis steht zu diesem Zeitpunkt bereits in der Datenbank.
             betreff, text = render_notification(
-                summary, timezone=self._market_timezone, dashboard_url=self._dashboard_url
+                summary,
+                timezone=self._market_timezone,
+                dashboard_url=self._dashboard_url,
+                min_turning_points=self._min_turning_points,
             )
             self._notifier.send(betreff, text)
         except NotifierError as error:
@@ -635,10 +687,16 @@ class RunAnalysisUseCase:
             # einhuellt und morgen vielleicht nicht mehr.
             _logger.exception("Hinweis auf den Exportfehler liess sich nicht senden")
 
-    def _prepare_stock(self, stock: Stock) -> _PreparedItem:
+    def _prepare_stock(
+        self, stock: Stock, *, nur_ab_schwelle: bool = False
+    ) -> _PreparedItem | _StillSuppressed:
         """Screening und Earnings-Filter fuer eine Aktie -- ohne Research
         (folgt nebenlaeufig in ``_run_agents_concurrently``) und ohne
-        Persistenz (folgt sequentiell in ``_persist_outcome``)."""
+        Persistenz (folgt sequentiell in ``_persist_outcome``).
+
+        ``nur_ab_schwelle`` ist die Nachpruefung unter der Wiederholsperre
+        (ADR 0081): Ohne Kandidat ab der Meldeschwelle endet sie, bevor ein
+        Anbieter gefragt wird."""
         try:
             if self._bereitschaft is not None:
                 # Der Backfill legt die Bars dieses Symbols gerade erst ab.
@@ -652,6 +710,14 @@ class RunAnalysisUseCase:
             self._require_expected_candle(series, decision_index)
             result = evaluate_candidate(series, decision_index, self._candidate_rule_params)
             evaluated_at = datetime.now(UTC)
+
+            turning_points: TurningPointsRating | None = None
+            if result.status == ScreeningStatus.CANDIDATE:
+                turning_points = rate_turning_points(
+                    series, decision_index, notification_threshold=self._min_turning_points
+                )
+            if nur_ab_schwelle and (turning_points is None or turning_points.below_threshold):
+                return _StillSuppressed(stock=stock, series=series)
 
             technical: TechnicalSnapshot | None = None
             fundamentals: FundamentalSnapshot | None = None
@@ -700,6 +766,7 @@ class RunAnalysisUseCase:
                 result=result,
                 decision_index=decision_index,
                 evaluated_at=evaluated_at,
+                turning_points=turning_points,
                 technical=technical,
                 fundamentals=fundamentals,
                 analysts=analysts,
@@ -910,6 +977,7 @@ class RunAnalysisUseCase:
             decision_candle_index=item.decision_index,
             evaluated_at=item.evaluated_at,
             signal_rule_version=SIGNAL_RULE_VERSION,
+            turning_points=item.turning_points,
             technical=item.technical,
             fundamentals=item.fundamentals,
             analysts=item.analysts,

@@ -102,6 +102,8 @@ from ai_trading_analyst.domain.technical import (
     TechnicalStatus,
     TrendDirection,
     TrendStrength,
+    TurningPoints,
+    TurningPointsRating,
     ZoneKind,
     ZoneStrength,
 )
@@ -974,12 +976,14 @@ class TestLatestCandidateAnalyses:
         *,
         evaluated_at: datetime,
         status: ScreeningStatus = ScreeningStatus.CANDIDATE,
+        turning_points: TurningPointsRating | None = None,
     ) -> None:
         stock = make_stock(symbol)
         run = make_run()
         outcome = replace(
             make_outcome(stock, status, analysis_run_id=run.id),
             evaluated_at=evaluated_at,
+            turning_points=turning_points,
         )
         with uow_factory() as uow:
             uow.stocks.add(stock)
@@ -1039,6 +1043,78 @@ class TestLatestCandidateAnalyses:
         juengste = self._abfrage(uow_factory)
 
         assert juengste == {"SPERRE-DOPPELT": self._SEIT + timedelta(days=2)}
+
+    def test_der_anker_sagt_ob_die_analyse_gemeldet_wurde(self, uow_factory: UowFactory) -> None:
+        """ADR 0081: Nur unter der Schwelle wird nachgeprueft. Eine unbekannte
+        Punktzahl und eine Zeile von vor dem ADR wurden gemeldet."""
+        faelle = {
+            "SPERRE-ZWEI": TurningPointsRating("wende-punkte-1.0", 2, None, 3),
+            "SPERRE-DREI": TurningPointsRating("wende-punkte-1.0", 3, None, 3),
+            "SPERRE-UNBEKANNT": TurningPointsRating("wende-punkte-1.0", None, None, 3),
+            "SPERRE-ALT": None,
+        }
+        for symbol, punkte in faelle.items():
+            self._speichere(
+                uow_factory,
+                symbol,
+                evaluated_at=self._SEIT + timedelta(days=1),
+                turning_points=punkte,
+            )
+
+        with uow_factory() as uow:
+            anker = uow.screening_results.latest_candidate_analyses(
+                since=self._SEIT, until=self._BIS
+            )
+
+        assert {symbol: a.below_threshold for symbol, a in anker.items()} == {
+            "SPERRE-ZWEI": True,
+            "SPERRE-DREI": False,
+            "SPERRE-UNBEKANNT": False,
+            "SPERRE-ALT": False,
+        }
+
+
+class TestWendePunkte:
+    """ADR 0081 durch echtes PostgreSQL."""
+
+    @pytest.mark.parametrize(
+        "bewertung",
+        [
+            pytest.param(
+                TurningPointsRating(
+                    version="wende-punkte-1.0",
+                    # Passt absichtlich nicht zu den Merkmalen: Gelesen wird
+                    # die gespeicherte Zahl, nicht neu gezaehlt.
+                    points=2,
+                    features=TurningPoints(20.5, 12.25, 15.0, 8.0, 0.5),
+                    notification_threshold=3,
+                ),
+                id="mit Merkmalen",
+            ),
+            pytest.param(
+                TurningPointsRating("wende-punkte-1.0", None, None, 3), id="unbekannt"
+            ),
+            pytest.param(None, id="Zeile vor ADR 0081"),
+        ],
+    )
+    def test_die_bewertung_uebersteht_den_rundlauf(
+        self, uow_factory: UowFactory, bewertung: TurningPointsRating | None
+    ) -> None:
+        stock, run = make_stock("WENDE"), make_run()
+        outcome = replace(
+            make_outcome(stock, ScreeningStatus.CANDIDATE, analysis_run_id=run.id),
+            turning_points=bewertung,
+        )
+        with uow_factory() as uow:
+            uow.stocks.add(stock)
+            uow.analysis_runs.add(run)
+            uow.screening_results.add(outcome)
+            uow.commit()
+
+        with uow_factory() as uow:
+            (gelesen,) = uow.screening_results.list_for_run(run.id)
+
+        assert gelesen.turning_points == bewertung
 
 
 class TestBacktestResultRepository:

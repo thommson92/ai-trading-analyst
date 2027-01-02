@@ -22,7 +22,11 @@ from ai_trading_analyst.domain.options import OptionsAnalysis
 from ai_trading_analyst.domain.research import ResearchReport
 from ai_trading_analyst.domain.scoring import Recommendation, RecommendationResult, ScoreResult
 from ai_trading_analyst.domain.screening import ScreeningStatus, SignalEvent
-from ai_trading_analyst.domain.technical import TechnicalAssessment, TechnicalSnapshot
+from ai_trading_analyst.domain.technical import (
+    TechnicalAssessment,
+    TechnicalSnapshot,
+    TurningPointsRating,
+)
 
 REPORT_SCHEMA_VERSION = "report-v2"
 """Fassung des Berichtsschemas (Doc 10, Paragraph 8).
@@ -196,6 +200,7 @@ class StockReport:
     earnings: EarningsFilterResult | None = None
     backtest: tuple[BacktestResult, ...] = ()
     technical: TechnicalSnapshot | None = None
+    turning_points: TurningPointsRating | None = None
     technical_assessment: TechnicalAssessment | None = None
     research: ResearchReport | None = None
     fundamentals: FundamentalSnapshot | None = None

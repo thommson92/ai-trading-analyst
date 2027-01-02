@@ -23,6 +23,14 @@ from .assessment import (
     TrendStrength,
 )
 from .snapshot import average_true_range, compute_technical_snapshot, true_ranges
+from .turning_points import (
+    MAX_TURNING_POINTS,
+    TURNING_POINTS_VERSION,
+    TurningPoints,
+    TurningPointsRating,
+    is_below_threshold,
+    rate_turning_points,
+)
 from .values import (
     TECHNICAL_ANALYSIS_VERSION,
     PriceZone,
@@ -37,7 +45,9 @@ from .values import (
 from .zones import build_zones, find_swing_points
 
 __all__ = [
+    "MAX_TURNING_POINTS",
     "TECHNICAL_ANALYSIS_VERSION",
+    "TURNING_POINTS_VERSION",
     "BreakoutQuality",
     "FalseSignalRisk",
     "MomentumState",
@@ -52,11 +62,15 @@ __all__ = [
     "TechnicalStatus",
     "TrendDirection",
     "TrendStrength",
+    "TurningPoints",
+    "TurningPointsRating",
     "ZoneKind",
     "ZoneStrength",
     "average_true_range",
     "build_zones",
     "compute_technical_snapshot",
     "find_swing_points",
+    "is_below_threshold",
+    "rate_turning_points",
     "true_ranges",
 ]

@@ -22,7 +22,7 @@ Doc 10, Paragraph 6.14).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Set
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -96,22 +96,30 @@ class ReadRunOverviewUseCase:
             if run is None:
                 return None
             earnings = uow.screening_results.count_by_earnings_status(run_id)
-            gesperrt, fenster_tage = self._gesperrte(uow, run)
+            fehler = tuple(uow.processing_errors.list_for_run(run_id))
+            gesperrt, fenster_tage = self._gesperrte(
+                uow, run, gescheitert={f.stock_symbol for f in fehler}
+            )
             return RunOverview(
                 run=run,
                 earnings_excluded=earnings.get(EarningsFilterStatus.EARNINGS_EXCLUDED, 0),
                 earnings_unknown=earnings.get(EarningsFilterStatus.UNKNOWN, 0),
                 module_errors=uow.processing_errors.count_for_run(run_id),
-                processing_errors=tuple(uow.processing_errors.list_for_run(run_id)),
+                processing_errors=fehler,
                 suppressed=gesperrt,
                 suppression_window_days=fenster_tage,
             )
 
     def _gesperrte(
-        self, uow: UnitOfWork, run: AnalysisRun
+        self, uow: UnitOfWork, run: AnalysisRun, *, gescheitert: Set[str | None]
     ) -> tuple[tuple[SuppressedSymbol, ...], int | None]:
-        """Dieselbe Rechnung wie ``RunAnalysisUseCase._ohne_kuerzlich_analysierte``,
-        nur mit dem Startzeitpunkt des Laufs statt mit jetzt."""
+        """Dieselbe Rechnung wie ``RunAnalysisUseCase._ohne_kuerzlich_gemeldete``,
+        nur mit dem Startzeitpunkt des Laufs statt mit jetzt.
+
+        Ein Symbol unter der Meldeschwelle, das der Lauf nachgeprueft hat
+        (ADR 0081), ist gesperrt geblieben, solange es keine Zeile hat --
+        ausser die Nachpruefung ist gescheitert. Dann steht es unter den
+        Fehlern und wurde nicht uebersprungen."""
         if self._repeat_suppression is None:
             return (), None
         start = run.started_at.astimezone(ZoneInfo(self._market_timezone))
@@ -133,6 +141,6 @@ class ReadRunOverviewUseCase:
                 blocking_evaluated_at=eintrag.evaluated_at,
             )
             for symbol, eintrag in sorted(anker.items())
-            if symbol not in bewertet
+            if symbol not in bewertet and symbol not in gescheitert
         )
         return gesperrt, self._repeat_suppression.window_days

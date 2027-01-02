@@ -19,6 +19,7 @@ from typing import Any
 
 from ai_trading_analyst.domain.backtesting.options_metrics import kombinationskuerzel
 from ai_trading_analyst.domain.screening import SignalType
+from ai_trading_analyst.domain.technical import is_below_threshold
 
 from .values import ReportSection
 
@@ -47,6 +48,11 @@ class ReportSummaryFields:
     close: float | None = None
     decision_candle_at: str | None = None
     signal_letters: str | None = None
+    turning_points: int | None = None
+    notification_threshold: int | None = None
+    """Die Meldeschwelle des Laufs (ADR 0081) -- ``None`` bei aelteren
+    Berichten, als jeder Kandidat gemeldet wurde."""
+    below_threshold: bool = False
     false_signal_risk: str | None = None
     earnings_status: str | None = None
     earnings_next_date: str | None = None
@@ -66,6 +72,9 @@ def extract_summary_fields(document: Mapping[str, Any]) -> ReportSummaryFields:
 
     deterministisch = _objekt(lage, "deterministisch")
     einordnung = _objekt(lage, "einordnung")
+    wende_punkte = _objekt(lage, "wende_punkte")
+    punkte = _ganzzahl(wende_punkte, "points")
+    schwelle = _ganzzahl(wende_punkte, "notification_threshold")
     vorschlaege = _liste(puts, "vorschlaege")
     erster = _als_objekt(vorschlaege[0]) if vorschlaege else None
 
@@ -74,6 +83,9 @@ def extract_summary_fields(document: Mapping[str, Any]) -> ReportSummaryFields:
         close=_zahl(deterministisch, "close"),
         decision_candle_at=_text(deterministisch, "candle_timestamp"),
         signal_letters=_buchstaben(signale),
+        turning_points=punkte,
+        notification_threshold=schwelle,
+        below_threshold=is_below_threshold(punkte, schwelle),
         false_signal_risk=_text(einordnung, "false_signal_risk"),
         earnings_status=_text(earnings, "status"),
         earnings_next_date=_text(earnings, "next_earnings_date"),

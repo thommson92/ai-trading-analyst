@@ -71,6 +71,7 @@ from ai_trading_analyst.application.measure_history_depth import (
     MeasureHistoryDepthUseCase,
     SymbolDepth,
 )
+from ai_trading_analyst.application.measure_puts import MeasurePutsUseCase
 from ai_trading_analyst.application.run_analysis import RunAnalysisUseCase
 from ai_trading_analyst.application.run_backtest import BacktestUseCase, StockBacktest
 from ai_trading_analyst.application.watch_daily_run import (
@@ -130,6 +131,7 @@ from ai_trading_analyst.domain.backtesting import (
     BacktestParameters,
     OptionsBacktestScope,
 )
+from ai_trading_analyst.domain.backtesting.market_context import VolatilityIndex
 from ai_trading_analyst.domain.backtesting.options_metrics import (
     SIGNAL_BUCHSTABEN,
     OptionsBacktestResult,
@@ -195,6 +197,13 @@ from ai_trading_analyst.domain.technical import (
     compute_technical_snapshot,
 )
 from ai_trading_analyst.infrastructure.anthropic.technical_interpreter import render_snapshot
+from ai_trading_analyst.infrastructure.bar_files import (
+    BAR_FILE_HEADER,
+    BAR_FILE_SUFFIX,
+    BarFileError,
+    BarFileSource,
+    read_vix_file,
+)
 from ai_trading_analyst.infrastructure.ibkr import (
     ContractSpec,
     IbkrMarketDataProvider,
@@ -231,6 +240,10 @@ from ai_trading_analyst.infrastructure.watchlists import (
 )
 from ai_trading_analyst.observability.logging_setup import configure_logging, get_logger
 from ai_trading_analyst.observability.secret_redaction import redact_registered
+from ai_trading_analyst.presentation.put_measurement import (
+    render_measurement,
+    write_observations,
+)
 from ai_trading_analyst.presentation.report_text import render_run
 from ai_trading_analyst.presentation.validation_chart import (
     build_chart_payload,
@@ -821,8 +834,8 @@ def export_bars_to_csv(
         bars = [bar for bar in bars if bar.start >= grenze]
     if not bars:
         return None
-    datei = ziel / f"{symbol.lower()}.bars.csv"
-    zeilen = ["start,open,high,low,close,volume"]
+    datei = ziel / f"{symbol.lower()}{BAR_FILE_SUFFIX}"
+    zeilen = [BAR_FILE_HEADER]
     zeilen.extend(
         f"{bar.start.isoformat()},{bar.open:.4f},{bar.high:.4f},"
         f"{bar.low:.4f},{bar.close:.4f},{bar.volume:.0f}"
@@ -2245,6 +2258,78 @@ def _print_variante(
         f"{_geld(kennzahlen.median_profit):>10} {_geld(kennzahlen.worst_profit):>11} "
         f"{_rendite(kennzahlen.mean_return_on_capital):>8}"
     )
+
+
+def command_measure_puts(args: argparse.Namespace) -> int:
+    """Misst die Wende-Punkte nach dem Messplan aus ADR 0080.
+
+    Rechnet auf Dateien aus ``export-bars``: keine Datenbank, keine
+    TWS-Verbindung, kein veraenderter Bestand. Gedacht fuer den Rechner, auf
+    dem ausgewertet wird, nicht fuer den Server.
+    """
+    loaded = load_config(args.config)
+    config = loaded.config
+    indicators = config.require_indicators()
+    configure_logging(LoggingConfig(level="ERROR", format="console"))
+
+    quelle = BarFileSource(args.bars)
+    aktien = quelle.contracts()
+    if not aktien:
+        print(f"Keine *{BAR_FILE_SUFFIX} in {args.bars}", file=sys.stderr)
+        return 2
+    ausgeschlossen = frozenset(
+        symbol.strip().upper() for symbol in args.exclude.split(",") if symbol.strip()
+    )
+    unbekannt = ausgeschlossen - {contract.symbol for contract in aktien}
+    if unbekannt:
+        # Ein Tippfehler liesse die beschaedigte Reihe still mitlaufen.
+        print(f"--exclude ohne Datei: {', '.join(sorted(unbekannt))}", file=sys.stderr)
+        return 2
+    try:
+        vix = read_vix_file(args.bars)
+    except BarFileError as error:
+        # Sofort statt nach zehn Minuten Rechnung ohne die VIX-Fragen.
+        print(error, file=sys.stderr)
+        return 2
+
+    market_data = config.market_data.model_copy(update={"provider": "ibkr"})
+    config = config.model_copy(update={"market_data": market_data})
+    messung = MeasurePutsUseCase(
+        provider=build_market_data_provider(
+            config,
+            indicators,
+            project_root(loaded.source_path),
+            watchlist=aktien,
+            bar_source=quelle,
+        ),
+        rule=CandidateRuleParameters(
+            required_crossing_signals=config.screening.required_crossing_signals,
+            signal_lookback_previous_candles=config.screening.signal_lookback_previous_candles,
+            warmup_candles=indicators.warmup_candles,
+        ),
+        options_params=build_options_backtest_params(
+            config,
+            volatility_uplift=args.volatility_uplift,
+            risk_free_rate=args.risk_free_rate,
+            execution_haircut=args.execution_haircut,
+        ),
+        exchange_timezone=ZoneInfo(config.market.timezone),
+        vix=VolatilityIndex(vix) if vix is not None else None,
+    ).execute(
+        excluded=ausgeschlossen,
+        on_progress=lambda symbol, anzahl: print(
+            f"{symbol}: {anzahl} Entscheidungspunkte", file=sys.stderr
+        ),
+    )
+    if not messung.observations:
+        print("Kein einziger auswertbarer Entscheidungspunkt.", file=sys.stderr)
+        return 1
+
+    print(render_measurement(messung))
+    if args.output is not None:
+        write_observations(args.output, messung)
+        print(f"\nEinzelne Trades: {args.output}", file=sys.stderr)
+    return 0
 
 
 def _anteil(wert: float | None) -> str:
@@ -4058,6 +4143,7 @@ def command_dispatch(args: argparse.Namespace) -> int:
             # Nur im Tageslauf: Ein manueller 'screen' kennt keine Sperre --
             # dort entscheidet der Mensch, was er sehen will (ADR 0054).
             repeat_suppression=build_repeat_suppression_params(config),
+            min_turning_points=config.notifications.min_turning_points,
             # Der Snapshot fuer das Dashboard ausserhalb des Servers
             # (ADR 0060). Ausgeliefert ist er abgeschaltet und damit ``None``.
             dashboard_publisher=dashboard_publisher,
@@ -4078,17 +4164,7 @@ def command_dispatch(args: argparse.Namespace) -> int:
             # Der Lauf wartet nicht unbegrenzt auf den Export (ADR 0073).
             export_zeitgrenze=config.dashboard_export.step_timeout_seconds,
         ).execute()
-        kandidaten = [
-            ergebnis.stock.symbol
-            for ergebnis in zusammenfassung.outcomes
-            if ergebnis.result.status is ScreeningStatus.CANDIDATE
-        ]
-        print(
-            f"Analyse-Lauf {zusammenfassung.run.id}: {len(zusammenfassung.outcomes)} Aktien, "
-            f"{len(kandidaten)} Kandidaten, {len(zusammenfassung.errors)} Fehler"
-        )
-        if kandidaten:
-            print(f"Kandidaten: {', '.join(kandidaten)}")
+        _print_daily_analysis(zusammenfassung, config.notifications.min_turning_points)
 
         require_complete_enough(zusammenfassung, config.scheduler.minimum_completion_ratio)
 
@@ -4143,6 +4219,27 @@ def command_dispatch(args: argparse.Namespace) -> int:
     if ergebnis.failed:
         return 1
     return DISPATCH_EXIT_CODES[ergebnis.decision]
+
+
+def _print_daily_analysis(zusammenfassung: AnalysisRunSummary, min_turning_points: int) -> None:
+    kandidaten = [
+        ergebnis
+        for ergebnis in zusammenfassung.outcomes
+        if ergebnis.result.status is ScreeningStatus.CANDIDATE
+    ]
+    gemeldet = [k.stock.symbol for k in kandidaten if k.belongs_in_notification]
+    nur_gespeichert = [k.stock.symbol for k in kandidaten if not k.belongs_in_notification]
+    print(
+        f"Analyse-Lauf {zusammenfassung.run.id}: {len(zusammenfassung.outcomes)} Aktien, "
+        f"{len(kandidaten)} Kandidaten, {len(zusammenfassung.errors)} Fehler"
+    )
+    if gemeldet:
+        print(f"Kandidaten: {', '.join(gemeldet)}")
+    if nur_gespeichert:
+        print(
+            f"Unter {min_turning_points} Wende-Punkten, "
+            f"nur gespeichert: {', '.join(nur_gespeichert)}"
+        )
 
 
 def _print_dispatch(ergebnis: DispatchOutcome) -> None:
@@ -4899,6 +4996,50 @@ def build_parser() -> argparse.ArgumentParser:
         help="Uebersteuert market_data.provider nur fuer diesen Lauf.",
     )
     optionsbacktest.set_defaults(handler=command_options_backtest)
+
+    wendepunkte = subparsers.add_parser(
+        "measure-puts",
+        help=(
+            "Misst die Wende-Punkte an simulierten Put-Verkaeufen (ADR 0080). "
+            "Rechnet auf Dateien aus 'export-bars', ohne Datenbank und TWS."
+        ),
+    )
+    wendepunkte.add_argument(
+        "--bars",
+        type=Path,
+        required=True,
+        help="Verzeichnis mit den exportierten <symbol>.bars.csv.",
+    )
+    wendepunkte.add_argument(
+        "--exclude",
+        default="",
+        help=(
+            "Kommagetrennte Symbole mit nachgewiesen beschaedigter Reihe. Sie "
+            "stehen im Ergebnis als ausgeschlossen."
+        ),
+    )
+    wendepunkte.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Schreibt jeden einzelnen Trade als CSV in diese Datei.",
+    )
+    wendepunkte.add_argument(
+        "--volatility-uplift",
+        type=float,
+        default=1.15,
+        help=(
+            "Wie bei 'options-backtest'. Nur die Vorgabe entscheidet; andere "
+            "Werte sind Gegenproben (ADR 0080)."
+        ),
+    )
+    wendepunkte.add_argument(
+        "--risk-free-rate", type=float, default=0.04, help="Wie bei 'options-backtest'."
+    )
+    wendepunkte.add_argument(
+        "--execution-haircut", type=float, default=0.02, help="Wie bei 'options-backtest'."
+    )
+    wendepunkte.set_defaults(handler=command_measure_puts)
 
     kalibrierung = subparsers.add_parser(
         "options-calibrate",

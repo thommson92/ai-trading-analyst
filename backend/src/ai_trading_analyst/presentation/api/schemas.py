@@ -175,6 +175,10 @@ class ReportSummaryResponse(BaseModel):
     close: float | None
     decision_candle_at: str | None
     signal_letters: str | None
+    turning_points: int | None
+    notification_threshold: int | None
+    below_threshold: bool
+    """Nur gespeichert, nicht gemeldet (ADR 0081)."""
     false_signal_risk: str | None
     earnings_status: str | None
     earnings_next_date: str | None
@@ -198,6 +202,9 @@ class ReportSummaryResponse(BaseModel):
             close=kurz.close,
             decision_candle_at=kurz.decision_candle_at,
             signal_letters=kurz.signal_letters,
+            turning_points=kurz.turning_points,
+            notification_threshold=kurz.notification_threshold,
+            below_threshold=kurz.below_threshold,
             false_signal_risk=kurz.false_signal_risk,
             earnings_status=kurz.earnings_status,
             earnings_next_date=kurz.earnings_next_date,

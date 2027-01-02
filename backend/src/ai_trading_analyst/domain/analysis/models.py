@@ -20,8 +20,12 @@ from ai_trading_analyst.domain.fundamentals import FundamentalSnapshot
 from ai_trading_analyst.domain.options import OptionsAnalysis
 from ai_trading_analyst.domain.research import ResearchReport
 from ai_trading_analyst.domain.scoring import RecommendationResult, ScoreResult
-from ai_trading_analyst.domain.screening import ScreeningResult
-from ai_trading_analyst.domain.technical import TechnicalAssessment, TechnicalSnapshot
+from ai_trading_analyst.domain.screening import ScreeningResult, ScreeningStatus
+from ai_trading_analyst.domain.technical import (
+    TechnicalAssessment,
+    TechnicalSnapshot,
+    TurningPointsRating,
+)
 
 
 class RunStatus(StrEnum):
@@ -85,6 +89,10 @@ class StockScreeningOutcome:
     Research Agent. Beide koennen ausfallen, ohne dass hier etwas fehlt
     (CLAUDE.md: faellt Research aus, bleiben technische Analyse und
     Backtesting vollstaendig)."""
+    turning_points: TurningPointsRating | None = None
+    """Die Wende-Punkte (ADR 0081) -- nur bei ``ScreeningStatus.CANDIDATE``
+    gesetzt. Sie entscheiden ueber die Meldung und sonst ueber nichts: weder
+    ueber den Kandidatenstatus noch ueber Score oder Empfehlung."""
     technical_assessment: TechnicalAssessment | None = None
     """Die KI-Einordnung der Chartauswertung (Doc 10, Paragraph 6.8
     "Qualitative Interpretation"; ADR 0026).
@@ -167,6 +175,13 @@ class StockScreeningOutcome:
     Chartauswertung, ohne zusaetzlichen Abruf. Reicht die Historie im
     Betrachtungsfenster nicht, bleibt das Feld leer und der Bericht weist
     Punkt 5 als Luecke aus."""
+
+    @property
+    def belongs_in_notification(self) -> bool:
+        """Kandidat, und nicht unter der Meldeschwelle (ADR 0081)."""
+        if self.result.status is not ScreeningStatus.CANDIDATE:
+            return False
+        return self.turning_points is None or not self.turning_points.below_threshold
 
 
 @dataclass(frozen=True, slots=True)
