@@ -88,12 +88,14 @@ def _ensure_event_loop_exists() -> None:
 def _silence_account_logging() -> None:
     """Haelt die Protokollierung von ``ib_async`` auf Warnungen und Fehler.
 
-    Beim Verbindungsaufbau synchronisiert ``ib_async.IB`` Konto- und
-    Positionsdaten und protokolliert sie auf INFO-Ebene im Klartext -- im
-    Spike ein echter Sicherheitsfund (REPORT.md, Frage 1, "Sicherheitsfund").
-    Dieses Projekt braucht keine einzige dieser Angaben: Es liest Kurse.
+    Beim Verbindungsaufbau fragt ``ib_async.IB`` Positionen ab und
+    protokolliert sie samt Kontonummer auf INFO-Ebene im Klartext -- im Spike
+    ein echter Sicherheitsfund (REPORT.md, Frage 1, "Sicherheitsfund"). Das
+    laesst sich in Version 1.0.3 nicht abschalten, nur nicht protokollieren.
     Warnungen und Fehler bleiben sichtbar, damit ein Problem an der
     Schnittstelle nicht stillschweigend verschwindet.
+
+    **Allein genuegt das nicht**, siehe ``fetchFields`` in ``_connection``.
     """
     logging.getLogger("ib_async").setLevel(logging.WARNING)
 
@@ -899,7 +901,7 @@ class IbAsyncBarSource:
         # noch ein Anwendungsstart ohne IBKR-Betrieb ausloesen soll.
         _ensure_event_loop_exists()
         _silence_account_logging()
-        from ib_async import IB
+        from ib_async import IB, StartupFetchNONE
 
         # ib_async.IB.__init__ ist selbst unannotiert -- die Ausnahme bleibt
         # auf diese eine Zeile begrenzt.
@@ -910,13 +912,15 @@ class IbAsyncBarSource:
                 self._settings.port,
                 clientId=self._settings.client_id,
                 timeout=self._settings.connect_timeout_seconds,
-                # **Lesemodus (ADR 0079).** Ohne ihn fragt ib_async beim
-                # Aufbau offene und erledigte Orders ab. Bei eingeschaltetem
-                # "Read-Only API" lehnt die TWS das ab, und jeder Aufbau wartete
-                # bis zum Timeout und protokollierte zwei irrefuehrende
-                # ERROR-Zeilen. Gebraucht werden die Orders hier nirgends --
-                # dieses Modul liest nur Kurse.
+                # Beim Aufbau nur abfragen, was sich nicht abschalten laesst --
+                # dieses Modul liest nur Kurse. Orders lehnt die TWS bei
+                # "Read-Only API" ab, und jeder Aufbau wartete bis zum Timeout
+                # (ADR 0079). Bleibt die Antwort auf die Kontostaende aus,
+                # schreibt ib_async die Kontonummer in eine ERROR-Zeile.
+                # ``readonly`` deckt nur die Orders ab und bleibt als zweite
+                # Absicherung.
                 readonly=True,
+                fetchFields=StartupFetchNONE,
             )
         except Exception as error:  # Systemgrenze: TWS nicht erreichbar
             raise IbkrBarSourceError(
