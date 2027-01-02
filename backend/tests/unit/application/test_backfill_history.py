@@ -88,18 +88,18 @@ class TestFehlenderZeitraum:
         assert missing_days(None, JETZT) is None
 
     def test_ein_taeglicher_lauf_fragt_einen_tag_plus_ueberlappung(self) -> None:
-        assert missing_days(JETZT - timedelta(days=1), JETZT) == 2
+        assert missing_days(JETZT - timedelta(days=1), JETZT) == 6
 
     def test_nach_einem_wochenende_wird_das_wochenende_nachgeholt(self) -> None:
         """Der Fall aus ADR 0018: Sonntagsneustart, Start am Montag."""
-        assert missing_days(JETZT - timedelta(days=3), JETZT) == 4
+        assert missing_days(JETZT - timedelta(days=3), JETZT) == 8
 
     def test_nach_einem_laengeren_ausfall_entsprechend_mehr(self) -> None:
-        assert missing_days(JETZT - timedelta(days=21), JETZT) == 22
+        assert missing_days(JETZT - timedelta(days=21), JETZT) == 26
 
-    def test_kurz_nach_dem_letzten_bar_wird_mindestens_ein_tag_geholt(self) -> None:
+    def test_kurz_nach_dem_letzten_bar_wird_die_ueberlappung_geholt(self) -> None:
         """Sonst zoege ein Lauf am selben Tag die laufende Sitzung nicht nach."""
-        assert missing_days(JETZT - timedelta(hours=2), JETZT) == 1
+        assert missing_days(JETZT - timedelta(hours=2), JETZT) == 5
 
     def test_nach_einem_abbruch_mitten_in_der_sitzung(self) -> None:
         """Gezaehlt werden Kalendertage, nicht verstrichene 24 Stunden.
@@ -114,7 +114,7 @@ class TestFehlenderZeitraum:
         naechster_lauf = datetime(2026, 8, 14, 13, 52, tzinfo=UTC)  # 09:52 am Folgetag
 
         assert naechster_lauf - abbruch < timedelta(days=1)
-        assert missing_days(abbruch, naechster_lauf) == 2
+        assert missing_days(abbruch, naechster_lauf) == 6
 
     def test_der_gewoehnliche_lauf_am_folgetag_holt_den_vortag_mit(self) -> None:
         """Auch hier liegen weniger als 24 Stunden dazwischen: letzter Bar um
@@ -122,7 +122,7 @@ class TestFehlenderZeitraum:
         letzter_bar = datetime(2026, 8, 13, 19, 45, tzinfo=UTC)  # 15:45 New Yorker Zeit
         naechster_lauf = datetime(2026, 8, 14, 13, 52, tzinfo=UTC)
 
-        assert missing_days(letzter_bar, naechster_lauf) == 2
+        assert missing_days(letzter_bar, naechster_lauf) == 6
 
 
 class TestAbruf:
@@ -142,7 +142,7 @@ class TestAbruf:
         use_case.execute((ContractSpec(symbol="AAPL"),))
         use_case.execute((ContractSpec(symbol="AAPL"),))
 
-        assert quelle.calls == [("AAPL", None), ("AAPL", 3)]
+        assert quelle.calls == [("AAPL", None), ("AAPL", 7)]
 
     def test_gelieferte_bars_landen_im_bestand(self) -> None:
         bars = [bar(JETZT - timedelta(days=1)), bar(JETZT - timedelta(hours=1))]
@@ -385,13 +385,13 @@ class TestGekuerzteAntwort:
         assert bericht.truncated == ()
 
     def test_der_taegliche_lauf_meldet_nichts(self) -> None:
-        """Der Fehlalarm aus der Inbetriebnahme: Auf eine Anfrage ueber einen
-        Tag liefert IBKR die Bars des laufenden Handelstages. Die reichen
+        """Der Fehlalarm aus der Inbetriebnahme: Auf eine Anfrage ueber wenige
+        Tage liefert IBKR die Bars des laufenden Handelstages. Die reichen
         keine 24 Stunden zurueck -- gekuerzt ist daran nichts."""
         vorher = [bar(JETZT - timedelta(hours=6))]
         bericht = self._bericht([bar(JETZT - timedelta(hours=2))], vorher)
 
-        assert bericht.results[0].requested_days == 1
+        assert bericht.results[0].requested_days == 5
         assert bericht.results[0].covered_days == 0
         assert bericht.truncated == ()
 
@@ -427,63 +427,133 @@ class TestGekuerzteAntwort:
         assert bericht.empty == ()
 
 
-class TestLueckeZumBestand:
-    """Der genaue Gegenpart zur naeherungsweisen Kuerzungspruefung.
+class TestSplitnachweis:
+    """Der Abgleich in der Ueberlappung (ADR 0075).
 
-    Beginnt die Antwort spaeter als der letzte gespeicherte Bar, fehlt der
-    Zeitraum dazwischen zweifelsfrei -- und er wird nie von allein nachgeholt,
-    weil der naechste Lauf wieder nur den juengsten Bar kennt.
+    Nachgestellt ist der Fall APH vom 2026-09-02: Der Lauf dieses Tages legte
+    bis 13:00 New Yorker Zeit auf altem Niveau ab, der naechste bekam die
+    Vergangenheit halbiert zurueck. Der Vortag steht hier mit einem Bar fuer
+    den ganzen Handelstag.
     """
 
-    def _bericht(self, bars: list[IntradayBar], vorher: list[IntradayBar]) -> BackfillReport:
-        bestand = InMemoryIntradayBarRepository()
-        bestand.add_all("AAPL", vorher)
+    VORTAG = datetime(2026, 9, 1, 16, 45, tzinfo=UTC)
+    VORMITTAG = datetime(2026, 9, 2, 16, 45, tzinfo=UTC)
+    MITTAG = VORMITTAG + timedelta(minutes=15)
 
-        def uow_factory() -> FakeUnitOfWork:
-            return FakeUnitOfWork(
-                FakeStockRepository(),
-                bestand,
-                FakeAnalysisRunRepository(),
-                FakeScreeningResultRepository(),
-                FakeProcessingErrorRepository(),
-            )
+    @staticmethod
+    def _bar(start: datetime, close: float) -> IntradayBar:
+        return IntradayBar(start=start, open=close, high=close, low=close, close=close, volume=1.0)
 
-        use_case = BackfillHistoryUseCase(
-            FakeBarSource({"AAPL": bars}), uow_factory, now=lambda: JETZT
+    def _alt(self) -> list[IntradayBar]:
+        return [self._bar(self.VORTAG, 158.0), self._bar(self.VORMITTAG, 158.4)]
+
+    def _halbiert(self) -> list[IntradayBar]:
+        return [
+            self._bar(self.VORTAG, 79.0),
+            self._bar(self.VORMITTAG, 79.2),
+            self._bar(self.MITTAG, 80.06),
+        ]
+
+    def _lauf(
+        self, bestand: Sequence[IntradayBar], antwort: Sequence[IntradayBar]
+    ) -> tuple[BackfillReport, InMemoryIntradayBarRepository]:
+        use_case, repo = build(FakeBarSource({"APH": antwort}))
+        repo.add_all("APH", bestand)
+        return use_case.execute((ContractSpec(symbol="APH"),)), repo
+
+    def test_eine_neu_bereinigte_antwort_wird_nicht_gespeichert(self) -> None:
+        bericht, repo = self._lauf(self._alt(), self._halbiert())
+
+        assert list(repo.list_for("APH")) == self._alt()
+        assert bericht.stored_bars == 0
+        assert [item.symbol for item in bericht.blocked] == ["APH"]
+
+    def test_der_grund_nennt_befund_und_handgriff(self) -> None:
+        bericht, _ = self._lauf(self._alt(), self._halbiert())
+
+        fehler = bericht.results[0].error
+        assert fehler is not None
+        assert "1 Handelstag(e) mit durchgehend anderem Schlusskurs" in fehler
+        assert "2.0000" in fehler
+        assert "refetch-bars" in fehler
+
+    def test_die_aktie_zaehlt_als_ausfall(self) -> None:
+        """Daran haengen Rueckgabewert und Bereitschaftsmeldung."""
+        bericht, _ = self._lauf(self._alt(), self._halbiert())
+
+        assert bericht.results[0].failed
+
+    def test_ein_kurssturz_wird_gespeichert(self) -> None:
+        """Stimmt die Vergangenheit, ist auch eine Halbierung eine Bewegung."""
+        bericht, repo = self._lauf(
+            self._alt(), [*self._alt(), self._bar(self.MITTAG, 80.06)]
         )
-        return use_case.execute((ContractSpec(symbol="AAPL"),))
 
-    def test_eine_antwort_die_spaeter_ansetzt_wird_gemeldet(self) -> None:
-        """Bestand bis vorgestern, Antwort erst ab heute."""
-        bericht = self._bericht([bar(JETZT - timedelta(hours=2))], [bar(JETZT - timedelta(days=2))])
+        assert bericht.blocked == ()
+        assert len(repo.list_for("APH")) == 3
 
-        assert [item.symbol for item in bericht.gaps] == ["AAPL"]
-
-    def test_eine_ueberlappende_antwort_nicht(self) -> None:
-        """Der gewoehnliche Lauf: Die Anfrage reicht ueber die Ueberlappung
-        hinaus zurueck, die Antwort beginnt vor dem letzten Bar."""
-        bericht = self._bericht(
-            [bar(JETZT - timedelta(days=3)), bar(JETZT - timedelta(hours=2))],
-            [bar(JETZT - timedelta(days=2))],
+    def test_eine_einzelne_nachkorrektur_sperrt_nicht(self) -> None:
+        """Gemessen am 2027-01-01: IBKR aendert einzelne Schlusskurse auch ohne
+        Split. Der gespeicherte Wert bleibt, das Neue kommt dazu."""
+        alt = [
+            self._bar(self.VORTAG, 158.0),
+            self._bar(self.VORTAG + timedelta(minutes=15), 158.1),
+            self._bar(self.VORMITTAG, 158.4),
+        ]
+        bericht, repo = self._lauf(
+            alt,
+            [
+                self._bar(self.VORTAG, 158.01),
+                self._bar(self.VORTAG + timedelta(minutes=15), 158.1),
+                self._bar(self.VORMITTAG, 158.39),
+                self._bar(self.MITTAG, 158.6),
+            ],
         )
 
-        assert bericht.gaps == ()
+        assert bericht.blocked == ()
+        assert list(repo.list_for("APH")) == [*alt, self._bar(self.MITTAG, 158.6)]
 
-    def test_eine_antwort_die_genau_am_letzten_bar_ansetzt_nicht(self) -> None:
-        letzter = JETZT - timedelta(days=2)
-        bericht = self._bericht([bar(letzter), bar(JETZT - timedelta(hours=2))], [bar(letzter)])
+    def test_ohne_gemeinsamen_bar_gibt_es_keinen_nachweis(self) -> None:
+        """Bisher wurde hier abgelegt und die Luecke nur am Rand erwaehnt."""
+        alt = [self._bar(self.VORMITTAG - timedelta(days=30), 158.4)]
+        bericht, repo = self._lauf(alt, [self._bar(self.MITTAG, 80.06)])
 
-        assert bericht.gaps == ()
+        assert list(repo.list_for("APH")) == alt
+        assert len(bericht.blocked) == 1
+        assert "nicht nachweisbar" in (bericht.results[0].error or "")
 
-    def test_ohne_bestand_gibt_es_keine_luecke(self) -> None:
-        """Beim ersten Lauf gibt es nichts, woran die Antwort ansetzen muesste."""
-        bericht = self._bericht([bar(JETZT - timedelta(hours=2))], [])
-        assert bericht.gaps == ()
+    def test_beim_ersten_abruf_gibt_es_nichts_zu_vergleichen(self) -> None:
+        bericht, repo = self._lauf([], [self._bar(self.MITTAG, 80.06)])
 
-    def test_eine_leere_antwort_ist_keine_luecke(self) -> None:
-        """Am Feiertag kommt nichts -- der Bestand bleibt, wie er ist."""
-        bericht = self._bericht([], [bar(JETZT - timedelta(days=2))])
-        assert bericht.gaps == ()
+        assert bericht.blocked == ()
+        assert len(repo.list_for("APH")) == 1
+
+    def test_eine_leere_antwort_sperrt_nicht(self) -> None:
+        """Am Feiertag kommt nichts -- das ist kein Befund ueber die Reihe."""
+        bericht, _ = self._lauf([self._bar(self.VORMITTAG, 158.4)], [])
+
+        assert bericht.blocked == ()
+        assert not bericht.results[0].failed
+
+    def test_ein_gewoehnlicher_ausfall_ist_keine_sperre(self) -> None:
+        """Ihn behebt der naechste Lauf, die Sperre nicht."""
+        use_case, _ = build(FakeBarSource(errors={"APH": "TWS antwortet nicht"}))
+        bericht = use_case.execute((ContractSpec(symbol="APH"),))
+
+        assert bericht.results[0].failed
+        assert bericht.blocked == ()
+
+    def test_die_uebrigen_aktien_laufen_weiter(self) -> None:
+        neu = [self._bar(self.MITTAG, 50.0)]
+        use_case, repo = build(
+            FakeBarSource({"APH": [self._bar(self.VORMITTAG, 79.2)], "MSFT": neu})
+        )
+        repo.add_all("APH", [self._bar(self.VORMITTAG, 158.4)])
+
+        bericht = use_case.execute((ContractSpec(symbol="APH"), ContractSpec(symbol="MSFT")))
+
+        assert [item.blocked for item in bericht.results] == [True, False]
+        assert list(repo.list_for("MSFT")) == neu
 
 
 class TestLaufzeitmessung:

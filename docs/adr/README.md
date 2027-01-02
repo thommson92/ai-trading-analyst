@@ -131,7 +131,7 @@ entsteht ein neues ADR, das das alte ausdruecklich abloest.
 | [0072](0072-export-uebernimmt-die-kerzenserien-des-laufs.md) | Der Export übernimmt die Kerzenserien des Laufs | Vorgeschlagen |
 | [0073](0073-kein-schritt-verschluckt-einen-lauf.md) | Kein einzelner Schritt verschluckt einen Lauf | Vorgeschlagen |
 | [0074](0074-der-alarm-liegt-nicht-in-der-sperre.md) | Der Alarm liegt nicht in der Sperre | Vorgeschlagen |
-| 0075 | Splitnachweis im Backfill (AUDIT-003-001) | *reserviert, noch nicht geschrieben* |
+| [0075](0075-splitnachweis-im-backfill.md) | Splitnachweis im Backfill — ein ganzer abweichender Handelstag in der Überlappung, keine Sprungschwelle | Vorgeschlagen (beantwortet AUDIT-003-001; ergänzt den Splitpunkt aus ADR 0028; angenommen mit der Abnahme auf dem Server) |
 | 0076 | Wirkungslose Kennzeichnungen: `EARNINGS_EXCLUDED` und Datenabdeckung (AUDIT-003-003, -004) | *reserviert* |
 | 0077 | Liquiditätsstufe `POOR` in Meldung und Attraktivität (AUDIT-003-005) | *reserviert* |
 | [0078](0078-ruhezeiten-um-die-handelszeitpunkte.md) | Ruhezeiten um die Handelszeitpunkte | Vorgeschlagen; ausgesetzt durch ADR 0079 |

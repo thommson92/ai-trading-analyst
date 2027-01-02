@@ -6,7 +6,8 @@ Es führt **ausschließlich Status und Belegverweis, niemals Inhalte** — der
 Befund selbst steht im Audit und wird dort nicht geändert. Der Beleg ist
 immer ein Zeiger: ADR-Nummer, Pull Request, Commit, Datei.
 
-**Stand:** 2026-09-20, Anlage. Noch nichts bearbeitet.
+**Stand:** 2027-01-01 für AUDIT-003-001 und E-A3-1. Alle übrigen Zeilen stehen
+auf dem Stand der Anlage vom 2026-09-20 und sind seither nicht nachgetragen.
 
 ---
 
@@ -14,7 +15,7 @@ immer ein Zeiger: ADR-Nummer, Pull Request, Commit, Datei.
 
 | # | Kurzform | Severity | Status | Beleg / was noch fehlt |
 |---|---|---|---|---|
-| AUDIT-003-001 | Aktiensplit zerreißt die Kursreihe unbemerkt | **Critical** | offen | Sprungprüfung im Backfill, `cli refetch-bars`, ADR zur Schwelle |
+| AUDIT-003-001 | Aktiensplit zerreißt die Kursreihe unbemerkt | **Critical** | umgesetzt, Abnahme auf dem Server steht aus | [ADR 0075](../adr/0075-splitnachweis-im-backfill.md), Branch `feature/splitnachweis-backfill`; fehlt: `refetch-bars` für APH und `verify-bars` über die Watchliste (Doc 14, „Nach einem Aktiensplit") |
 | AUDIT-003-002 | Keine automatisierte Datensicherung im Betrieb | **Critical** | offen | Task eintragen (23:45), erster Lauf, Zählprobe — schließt zugleich A2-M4 |
 | AUDIT-003-003 | `EARNINGS_EXCLUDED` schließt nichts aus | High | offen | Entscheidung Variante A/B/C, ADR, Kennzeichnung in Meldung und Bericht |
 | AUDIT-003-004 | Empfehlungsstufe ignoriert die Datenabdeckung | High | offen | Deckel `cap_low_coverage`, Abdeckung in die Meldung, ADR (löst ADR 0046 in diesem Punkt ab) |
@@ -65,7 +66,7 @@ Punkte, die vor der Umsetzung eine Festlegung des Projektinhabers brauchen.
 
 | # | Gegenstand | Status | Bemerkung |
 |---|---|---|---|
-| E-A3-1 | Schwelle der Sprungprüfung auf Bars | **offen** | ADR 0028 hat den Fall ausdrücklich an ein eigenes ADR verwiesen |
+| E-A3-1 | Schwelle der Sprungprüfung auf Bars | **entschieden** 2026-09-21, geändert 2027-01-01 | keine Schwelle; gesperrt wird bei einem ganzen abweichenden Handelstag in der Überlappung — [ADR 0075](../adr/0075-splitnachweis-im-backfill.md) |
 | E-A3-2 | Wirkung von `EARNINGS_EXCLUDED` (kennzeichnen / ausschließen / §6.5 ablösen) | **offen** | Empfehlung des Audits: Variante A (kennzeichnen) |
 | E-A3-3 | Deckel bei niedriger Datenabdeckung | **offen** | ändert ADR 0046, hebt `recommendation.version` |
 | E-A3-4 | Schließt `POOR`-Liquidität einen Put-Vorschlag aus? | **offen** | unabhängig davon gehört die Stufe in die Meldung |

@@ -502,8 +502,25 @@ class IntradayBarRepository(Protocol):
         """
         ...
 
+    def replace_all(self, symbol: str, bars: Sequence[IntradayBar]) -> int:
+        """Ersetzt die gesamte Reihe einer Aktie und liefert ihre neue Laenge.
+
+        Der **einzige** Weg, auf dem ein gespeicherter Bar verschwindet
+        (ADR 0075). Loeschen und Einfuegen gehoeren in dieselbe Transaktion:
+        Ohne ``commit`` steht die alte Reihe unveraendert da.
+        """
+        ...
+
     def list_for(self, symbol: str) -> Sequence[IntradayBar]:
         """Alle gespeicherten Bars einer Aktie, nach Zeit aufsteigend."""
+        ...
+
+    def list_since(self, symbol: str, start: datetime) -> Sequence[IntradayBar]:
+        """Die gespeicherten Bars ab ``start`` (einschliesslich), aufsteigend.
+
+        Fuer den Abgleich mit einer Anbieterantwort: Der Tageslauf braucht
+        dafuer zwei Handelstage und nicht fuenf Jahre.
+        """
         ...
 
 

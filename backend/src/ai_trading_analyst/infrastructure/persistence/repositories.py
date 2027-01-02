@@ -10,7 +10,7 @@ from datetime import date, datetime
 from types import MappingProxyType
 from typing import Any
 
-from sqlalchemy import Select, func, nullslast, select
+from sqlalchemy import ColumnElement, Select, delete, func, nullslast, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, selectinload
 
@@ -1503,6 +1503,10 @@ class SqlAlchemyIntradayBarRepository:
             neu += self._insert(symbol, bars[block : block + BARS_JE_INSERT])
         return neu
 
+    def replace_all(self, symbol: str, bars: Sequence[IntradayBar]) -> int:
+        self._session.execute(delete(IntradayBarOrm).where(IntradayBarOrm.symbol == symbol))
+        return self.add_all(symbol, bars)
+
     @staticmethod
     def _reject_naive(symbol: str, bars: Sequence[IntradayBar]) -> None:
         """Naive Zeitstempel kommen hier nicht durch.
@@ -1553,11 +1557,15 @@ class SqlAlchemyIntradayBarRepository:
         return len(self._session.execute(statement).all())
 
     def list_for(self, symbol: str) -> Sequence[IntradayBar]:
+        return self._list(IntradayBarOrm.symbol == symbol)
+
+    def list_since(self, symbol: str, start: datetime) -> Sequence[IntradayBar]:
+        return self._list(IntradayBarOrm.symbol == symbol, IntradayBarOrm.start >= start)
+
+    def _list(self, *bedingungen: ColumnElement[bool]) -> Sequence[IntradayBar]:
         rows = (
             self._session.execute(
-                select(IntradayBarOrm)
-                .where(IntradayBarOrm.symbol == symbol)
-                .order_by(IntradayBarOrm.start)
+                select(IntradayBarOrm).where(*bedingungen).order_by(IntradayBarOrm.start)
             )
             .scalars()
             .all()

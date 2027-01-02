@@ -13,7 +13,7 @@ import json
 import threading
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -151,6 +151,7 @@ def _build_use_case(
     bereitschaft: Bereitschaft | None = None,
     kerzenvorrat: Kerzenvorrat | None = None,
     export_zeitgrenze: float | None = None,
+    gesperrte_reihen: Mapping[str, str] | None = None,
 ) -> tuple[
     RunAnalysisUseCase,
     FakeStockRepository,
@@ -190,6 +191,7 @@ def _build_use_case(
         bereitschaft=bereitschaft,
         kerzenvorrat=kerzenvorrat,
         export_zeitgrenze=export_zeitgrenze,
+        gesperrte_reihen=gesperrte_reihen,
     )
     return use_case, stocks_repo, runs_repo, results_repo, errors_repo
 
@@ -2025,6 +2027,53 @@ class TestVeralteteDaten:
 
         assert len(bericht.outcomes) == 1  # type: ignore[attr-defined]
         assert bericht.errors == ()  # type: ignore[attr-defined]
+
+
+class TestGesperrteReihe:
+    """Eine Reihe, die der Backfill nicht fortsetzen durfte (ADR 0075)."""
+
+    @staticmethod
+    def _provider() -> FakeMarketDataProvider:
+        reihe = make_series(_SERIES_LENGTH, candidate=True)
+        return FakeMarketDataProvider(
+            stocks=(make_stock("APH"), make_stock("BBB")),
+            series_by_symbol={"APH": reihe, "BBB": reihe},
+        )
+
+    def test_sie_faellt_mit_dem_grund_des_backfills_heraus(self) -> None:
+        """Und nicht als 'fehlen die Daten' -- das schickte auf die Suche nach
+        einem Ausfall der TWS."""
+        use_case, *_, errors_repo = _build_use_case(
+            self._provider(), gesperrte_reihen={"APH": "stimmt nicht mehr mit IBKR ueberein"}
+        )
+
+        summary = use_case.execute()
+
+        assert [outcome.stock.symbol for outcome in summary.outcomes] == ["BBB"]
+        assert [(fehler.stock_symbol, fehler.message) for fehler in errors_repo.added] == [
+            ("APH", "stimmt nicht mehr mit IBKR ueberein")
+        ]
+
+    def test_im_verzahnten_lauf_wird_erst_nach_dem_warten_gefragt(self) -> None:
+        """Beim Bau des Use Case ist die Sammlung noch leer; gefuellt wird sie
+        vom Backfill, waehrend die Analyse auf die Aktie wartet."""
+        gesperrt: dict[str, str] = {}
+
+        class SperrtBeimWarten(Bereitschaft):
+            def warte_auf(self, symbol: str) -> bool:
+                if symbol == "APH":
+                    gesperrt["APH"] = "neu bereinigt"
+                return False
+
+        bereitschaft = SperrtBeimWarten()
+        bereitschaft.beende()
+        use_case, *_ = _build_use_case(
+            self._provider(), bereitschaft=bereitschaft, gesperrte_reihen=gesperrt
+        )
+
+        summary = use_case.execute()
+
+        assert [fehler.message for fehler in summary.errors] == ["neu bereinigt"]
 
 
 class _MitschreibenderKanal:

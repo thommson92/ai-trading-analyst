@@ -48,6 +48,7 @@ from sqlalchemy.exc import ArgumentError
 
 from ai_trading_analyst.application.backfill_history import (
     BackfillHistoryUseCase,
+    BackfillReport,
     SymbolBackfill,
 )
 from ai_trading_analyst.application.bereitschaft import Bereitschaft
@@ -72,8 +73,10 @@ from ai_trading_analyst.application.measure_history_depth import (
     SymbolDepth,
 )
 from ai_trading_analyst.application.measure_puts import MeasurePutsUseCase
+from ai_trading_analyst.application.refetch_bars import RefetchBarsUseCase, SymbolRefetch
 from ai_trading_analyst.application.run_analysis import RunAnalysisUseCase
 from ai_trading_analyst.application.run_backtest import BacktestUseCase, StockBacktest
+from ai_trading_analyst.application.verify_bars import SymbolVerification, VerifyBarsUseCase
 from ai_trading_analyst.application.watch_daily_run import (
     MELDUNGSTITEL as WAECHTER_TITEL,
 )
@@ -622,6 +625,14 @@ def command_backfill(args: argparse.Namespace) -> int:
     print(f"  Fehler                       {len(bericht.failures)}")
     if bericht.failures:
         print(f"\nFehlgeschlagen: {', '.join(item.symbol for item in bericht.failures)}")
+    if bericht.blocked:
+        # Ein erneuter Lauf behebt das nicht, anders als jeden anderen
+        # Fehlschlag darueber (ADR 0075).
+        print(
+            f"\nKursreihe gesperrt ({len(bericht.blocked)}): "
+            + ", ".join(item.symbol for item in bericht.blocked)
+        )
+        print("  Nichts gespeichert. Der Grund steht oben je Aktie; mit 'refetch-bars' neu holen.")
     if bericht.empty:
         # Ohne diese Zeile bliebe eine Aktie, fuer die gar nichts ankam, in
         # der Bilanz unsichtbar: Sie ist weder Fehler noch Kuerzung.
@@ -630,15 +641,6 @@ def command_backfill(args: argparse.Namespace) -> int:
             + ", ".join(item.symbol for item in bericht.empty[:10])
         )
         print("  An einem Feiertag erwartbar. Sonst kennt IBKR das Symbol nicht.")
-    if bericht.gaps:
-        print(
-            f"\nLuecke zum vorhandenen Bestand ({len(bericht.gaps)}): "
-            + ", ".join(item.symbol for item in bericht.gaps[:10])
-        )
-        print(
-            "  Die Antwort beginnt spaeter als der letzte gespeicherte Bar. Der Zeitraum "
-            "dazwischen wird nie von allein nachgeholt -- mit '--from JJJJ-MM-TT' holen."
-        )
     if bericht.truncated:
         # Kein Fehler: Eine Neuemission hat schlicht keine laengere Historie.
         # Bei einem lange notierten Titel ist es dagegen der Hinweis darauf,
@@ -816,6 +818,203 @@ def command_deepen_history(args: argparse.Namespace) -> int:
 
     _print_deepen_report(bericht, datetime.now(UTC), (datetime.now(UTC) - started).total_seconds())
     return 1 if bericht.failures else 0
+
+
+def _tws_config(args: argparse.Namespace) -> LoadedConfig | None:
+    """Konfiguration eines Kommandos, das ohne TWS nichts tun kann.
+
+    ``None`` heisst: Die Meldung steht bereits, der Aufrufer bricht mit 2 ab.
+    """
+    loaded = load_config(args.config)
+    configure_logging(LoggingConfig(level="INFO", format="console"))
+    anbieter = args.provider or loaded.config.market_data.provider
+    if anbieter != "ibkr":
+        print(
+            f"market_data.provider steht auf '{anbieter}'. Dieses Kommando fragt die TWS -- "
+            "entweder '--provider ibkr' angeben oder die Konfiguration umstellen.",
+            file=sys.stderr,
+        )
+        return None
+    return loaded
+
+
+def _aus_der_watchlist(
+    symbole: str, watchlist: Sequence[ContractSpec]
+) -> tuple[ContractSpec, ...] | None:
+    """Loest ``--symbols`` gegen die Watchlist auf -- streng, anders als
+    ``_watchlist_from``.
+
+    Verglichen und ersetzt wird nur, was der Tageslauf unter demselben Kuerzel
+    holt. Dazu gehoert die Heimatboerse aus der Watchlist: Ohne sie koennte
+    IBKR unter demselben Kuerzel ein anderes Papier liefern.
+    """
+    je_symbol = {contract.symbol: contract for contract in watchlist}
+    gewaehlt = [teil.strip().upper() for teil in symbole.split(",") if teil.strip()]
+    unbekannt = [symbol for symbol in gewaehlt if symbol not in je_symbol]
+    if unbekannt or not gewaehlt:
+        print(
+            f"Nicht in der Watchlist: {', '.join(unbekannt)}"
+            if unbekannt
+            else f"--symbols enthaelt kein Symbol: '{symbole}'",
+            file=sys.stderr,
+        )
+        return None
+    return tuple(je_symbol[symbol] for symbol in dict.fromkeys(gewaehlt))
+
+
+def _print_refetch(ergebnis: SymbolRefetch) -> None:
+    if ergebnis.failed or ergebnis.comparison is None:
+        print(f"{ergebnis.symbol:<8} FEHLER   {ergebnis.error}", flush=True)
+        return
+    print(
+        f"{ergebnis.symbol:<8} ersetzt: vorher {ergebnis.bars_before} Bars, jetzt "
+        f"{ergebnis.bars_after} ({ergebnis.earliest} bis {ergebnis.latest})"
+    )
+    if ergebnis.comparison.deviations:
+        print(f"         berichtigt: {ergebnis.comparison.describe_deviations()}")
+    else:
+        print("         kein gemeinsamer Schlusskurs hat sich geaendert")
+    if ergebnis.dropped_bars:
+        print(f"         {ergebnis.dropped_bars} bisherige Bars liefert IBKR nicht mehr")
+    sys.stdout.flush()
+
+
+def command_refetch_bars(args: argparse.Namespace) -> int:
+    """Holt die Kursreihe einzelner Aktien vollstaendig neu (ADR 0075).
+
+    Der Handgriff nach einem Split. Ersetzt wird erst, wenn die neue Reihe
+    vollstaendig da ist und den Zeitraum der alten abdeckt.
+    """
+    loaded = _tws_config(args)
+    if loaded is None:
+        return 2
+    config = loaded.config
+    contracts = _aus_der_watchlist(
+        args.symbols, build_watchlist(config, project_root(loaded.source_path))
+    )
+    if contracts is None:
+        return 2
+    engine = _open_database()
+    if engine is None:
+        return 2
+    session_factory = build_session_factory(engine)
+
+    print(
+        f"{len(contracts)} Aktie(n) auf mindestens {config.backtesting.history_years} Jahre, "
+        "je Aktie einige Minuten. Die alte Reihe bleibt stehen, bis die neue vollstaendig ist.\n",
+        flush=True,
+    )
+    bar_source = build_ibkr_bar_source(config)
+    try:
+        ergebnisse = RefetchBarsUseCase(
+            bar_source,
+            lambda: SqlAlchemyUnitOfWork(session_factory),
+            target_years=config.backtesting.history_years,
+        ).execute(contracts, on_progress=_print_refetch)
+    except KeyboardInterrupt:
+        print(
+            "\nAbgebrochen -- ersetzt sind nur die oben als 'ersetzt' genannten Aktien.",
+            file=sys.stderr,
+        )
+        return 130
+    finally:
+        bar_source.close()
+    return 1 if any(ergebnis.failed for ergebnis in ergebnisse) else 0
+
+
+def _print_verification(index: int, total: int, ergebnis: SymbolVerification) -> None:
+    prefix = f"[{index:>3}/{total}] {ergebnis.symbol:<8}"
+    if ergebnis.comparison is None:
+        print(f"{prefix} FEHLER      {ergebnis.error}", flush=True)
+    elif ergebnis.rebased:
+        print(f"{prefix} ABWEICHUNG  {ergebnis.comparison.describe_rebasing()}", flush=True)
+    else:
+        urteil = "UNGEPRUEFT" if ergebnis.unverifiable else "ok"
+        seit = f" seit {ergebnis.since:%Y-%m-%d}" if ergebnis.since is not None else ""
+        gekuerzt = ", Antwort gekuerzt" if ergebnis.truncated else ""
+        einzelne = (
+            f", {len(ergebnis.comparison.deviations)} abweichende Schlusskurse "
+            f"(hoechstens {ergebnis.comparison.largest_deviation:.4%})"
+            if ergebnis.comparison.deviations
+            else ""
+        )
+        print(
+            f"{prefix} {urteil:<11} {ergebnis.comparison.common} gemeinsame Bars"
+            f"{seit}{gekuerzt}{einzelne}",
+            flush=True,
+        )
+
+
+def command_verify_bars(args: argparse.Namespace) -> int:
+    """Vergleicht den Bestand mit IBKR und aendert nichts (ADR 0075).
+
+    Findet Reihen, in denen ein Split bereits steckt -- dort stimmt die
+    Ueberlappung des Backfills laengst wieder. Einzelne Nachkorrekturen werden
+    gezaehlt, aber nicht beanstandet.
+    """
+    loaded = _tws_config(args)
+    if loaded is None:
+        return 2
+    config = loaded.config
+    contracts: Sequence[ContractSpec] | None = build_watchlist(
+        config, project_root(loaded.source_path)
+    )
+    if args.symbols is not None:
+        contracts = _aus_der_watchlist(args.symbols, contracts or ())
+        if contracts is None:
+            return 2
+    if not contracts:
+        print("Die Watchlist ist leer -- es gibt nichts zu pruefen.", file=sys.stderr)
+        return 2
+    engine = _open_database()
+    if engine is None:
+        return 2
+    session_factory = build_session_factory(engine)
+
+    interval = config.market_data.ibkr.minimum_request_interval_seconds
+    print(
+        f"{len(contracts)} Aktien, Zeitraum {config.market_data.ibkr.history_duration}, "
+        f"nur lesend. {_laufzeitschaetzung(len(contracts), interval)}\n",
+        flush=True,
+    )
+    bar_source = build_ibkr_bar_source(config)
+    try:
+        ergebnisse = VerifyBarsUseCase(
+            bar_source,
+            lambda: SqlAlchemyUnitOfWork(session_factory),
+            default_days=duration_in_days(config.market_data.ibkr.history_duration),
+        ).execute(contracts, on_progress=_print_verification)
+    except KeyboardInterrupt:
+        print("\nAbgebrochen -- es wurde nichts veraendert.", file=sys.stderr)
+        return 130
+    finally:
+        bar_source.close()
+
+    abweichend = [item for item in ergebnisse if item.rebased]
+    offen = [item for item in ergebnisse if item.error is not None or item.unverifiable]
+    print(f"\n{len(ergebnisse)} Aktien verglichen")
+    print(f"  stimmen ueberein             {len(ergebnisse) - len(abweichend) - len(offen)}")
+    print(f"  weichen ab                   {len(abweichend)}")
+    print(f"  nicht pruefbar               {len(offen)}")
+    for item in abweichend:
+        if item.comparison is not None:
+            print(f"\n{item.symbol}: {item.comparison.describe_rebasing()}")
+    # Einzelne abweichende Kurse sind kein Befund. Die groesste steht trotzdem
+    # hier: Eine Abweichung von Prozenten statt Promille fiele in der langen
+    # Liste darueber nicht auf.
+    groesste, symbol = max(
+        (
+            (item.comparison.largest_deviation, item.symbol)
+            for item in ergebnisse
+            if item.comparison is not None and not item.rebased
+        ),
+        default=(0.0, ""),
+    )
+    if groesste:
+        print(f"\nGroesste einzelne Abweichung: {groesste:.4%} ({symbol})")
+    if offen:
+        print(f"\nNicht pruefbar: {', '.join(item.symbol for item in offen)}")
+    return 1 if abweichend or offen else 0
 
 
 def export_bars_to_csv(
@@ -3862,6 +4061,32 @@ def command_publish(args: argparse.Namespace) -> int:
     return 0
 
 
+def _melde_gesperrte_reihen(notifier: Notifier, bericht: BackfillReport) -> None:
+    """Der Hinweis, dass Kursreihen von Hand neu zu holen sind (ADR 0075).
+
+    Eine eigene Meldung, weil hier ein Mensch handeln muss: Der Grund am Lauf
+    allein faellt nur auf, wenn jemand das Dashboard oeffnet, und eine Aktie in
+    der Wiederholsperre erscheint dort gar nicht. Symbole und Handgriff, keine
+    Kurse (ADR 0040).
+    """
+    if not bericht.blocked:
+        return
+    symbole = ",".join(item.symbol for item in bericht.blocked)
+    try:
+        notifier.send(
+            f"Kursreihe gesperrt: {symbole}",
+            "Die gespeicherten Kurse passen nicht zur Antwort von IBKR, meist nach einem "
+            "Aktiensplit. Bis die Reihe neu geholt ist, wird nichts gespeichert und "
+            "nichts gerechnet. Auf dem Server, ausserhalb des Tageslaufs:\n\n"
+            ".venv\\Scripts\\python.exe -m ai_trading_analyst.cli refetch-bars "
+            f'--provider ibkr --symbols "{symbole}"',
+        )
+    except NotifierError as error:
+        _logger_cli.error("Hinweis auf gesperrte Kursreihen ging nicht raus: %s", error)
+    except Exception:  # Systemgrenze: Der Hinweis darf den Tageslauf nicht scheitern lassen
+        _logger_cli.exception("Hinweis auf gesperrte Kursreihen ging nicht raus")
+
+
 def command_dispatch(args: argparse.Namespace) -> int:
     """Der Einstieg fuer die Aufgabenplanung (ADR 0019).
 
@@ -4047,12 +4272,19 @@ def command_dispatch(args: argparse.Namespace) -> int:
         print(f"Konfiguration (Dashboard-Export): {error}", file=sys.stderr)
         return 2
 
+    # Reihen, die der Backfill nicht fortsetzen durfte (ADR 0075): Er fuellt
+    # das Gefaess, die Analyse liest daraus den Grund. Im verzahnten Lauf
+    # schreibt er **vor** ``melde``, und sie liest erst hinter der Wartestelle.
+    gesperrte_reihen: dict[str, str] = {}
+
     def backfill(
         melde: Callable[[str, bool], None] | None = None,
         soll_abbrechen: Callable[[], bool] | None = None,
     ) -> None:
         def fortschritt(nummer: int, gesamt: int, ergebnis: SymbolBackfill) -> None:
             _print_backfill_progress(nummer, gesamt, ergebnis)
+            if ergebnis.blocked and ergebnis.error is not None:
+                gesperrte_reihen[ergebnis.symbol] = ergebnis.error
             if melde is not None:
                 # **Nach dem Ablegen, nicht davor** (ADR 0069): Die Analyse
                 # liest den Bestand, und sie darf erst lesen, wenn er steht.
@@ -4089,6 +4321,7 @@ def command_dispatch(args: argparse.Namespace) -> int:
                 # Loop noch laeuft. Phase 1b baut danach im Hauptthread eine
                 # frische Verbindung auf.
                 bar_source.close()
+        _melde_gesperrte_reihen(notifier, bericht)
         if bericht.failures:
             # Einzelne Ausfaelle sind hingenommen -- faellt aber *alles* aus,
             # ist die TWS weg, und daraus darf kein Analyse-Lauf entstehen.
@@ -4163,6 +4396,11 @@ def command_dispatch(args: argparse.Namespace) -> int:
             kerzenvorrat=kerzenvorrat if serien_sind_uebertragbar(config) else None,
             # Der Lauf wartet nicht unbegrenzt auf den Export (ADR 0073).
             export_zeitgrenze=config.dashboard_export.step_timeout_seconds,
+            # Bei 'source: live' kommt die Reihe in einem Abruf von der TWS und
+            # steht damit auf einem Niveau -- die Sperre betrifft den Bestand.
+            gesperrte_reihen=(
+                gesperrte_reihen if config.market_data.source == "stored" else None
+            ),
         ).execute()
         _print_daily_analysis(zusammenfassung, config.notifications.min_turning_points)
 
@@ -4696,6 +4934,46 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     deepen.set_defaults(handler=command_deepen_history)
+
+    verify = subparsers.add_parser(
+        "verify-bars",
+        help=(
+            "Vergleicht den Bestand mit IBKR und aendert nichts. Findet Kursreihen, in "
+            "denen ein Split bereits steckt (ADR 0075)."
+        ),
+    )
+    verify.add_argument(
+        "--provider",
+        choices=("fixture", "ibkr"),
+        default=None,
+        help="Uebersteuert market_data.provider nur fuer diesen Lauf.",
+    )
+    verify.add_argument(
+        "--symbols",
+        default=None,
+        help="Kommagetrennte Symbole aus der Watchlist. Ohne Angabe die ganze Watchlist.",
+    )
+    verify.set_defaults(handler=command_verify_bars)
+
+    refetch = subparsers.add_parser(
+        "refetch-bars",
+        help=(
+            "Holt die Kursreihe einzelner Aktien vollstaendig neu und ersetzt sie -- "
+            "der Handgriff nach einem Aktiensplit (ADR 0075)."
+        ),
+    )
+    refetch.add_argument(
+        "--provider",
+        choices=("fixture", "ibkr"),
+        default=None,
+        help="Uebersteuert market_data.provider nur fuer diesen Lauf.",
+    )
+    refetch.add_argument(
+        "--symbols",
+        required=True,
+        help="Kommagetrennte Symbole aus der Watchlist. Pflicht -- hier wird ersetzt.",
+    )
+    refetch.set_defaults(handler=command_refetch_bars)
 
     export = subparsers.add_parser(
         "export-bars",

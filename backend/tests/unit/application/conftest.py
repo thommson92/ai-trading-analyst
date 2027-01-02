@@ -701,9 +701,16 @@ class InMemoryIntradayBarRepository:
             bestand[bar.start] = bar
         return len(neu)
 
+    def replace_all(self, symbol: str, bars: Sequence[IntradayBar]) -> int:
+        self._bars.pop(symbol, None)
+        return self.add_all(symbol, bars)
+
     def list_for(self, symbol: str) -> Sequence[IntradayBar]:
         bestand = self._bars.get(symbol, {})
         return tuple(bestand[start] for start in sorted(bestand))
+
+    def list_since(self, symbol: str, start: datetime) -> Sequence[IntradayBar]:
+        return tuple(bar for bar in self.list_for(symbol) if bar.start >= start)
 
 
 class FakeUnitOfWork:

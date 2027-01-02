@@ -378,6 +378,7 @@ class IbAsyncBarSource:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         on_option_tickers: Callable[[Sequence[Any]], None] | None = None,
         ruhezeiten: Ruhezeiten | None = None,
+        safety_buffer_seconds: float = 0.0,
     ) -> None:
         self._on_option_tickers = on_option_tickers
         """Beobachter der **unuebersetzten** Optionsnotierungen, aufgerufen
@@ -393,6 +394,8 @@ class IbAsyncBarSource:
         self._bar_size = ibkr_bar_size(native_bar_minutes)
         self._bar_minutes = native_bar_minutes
         self._now = now
+        self._safety_buffer = timedelta(seconds=safety_buffer_seconds)
+        """Wie lange ein Bar vorbei sein muss, bevor er als fertig gilt."""
         self._duration = duration
         self._minimum_request_interval = minimum_request_interval_seconds
         self._sleep = sleep
@@ -681,6 +684,7 @@ class IbAsyncBarSource:
             ib = self._connection()
             contracts = [self._qualified(ib, contract)]
             self._wait_for_pacing()
+            angefragt_um = self._now()
             bars = ib.reqHistoricalData(
                 contracts[0],
                 # ib_async formatiert ein zeitzonenbehaftetes datetime selbst in
@@ -719,10 +723,16 @@ class IbAsyncBarSource:
         # Sie mass gegen die aktuelle Uhrzeit und verwuerfe nichts, aber sie
         # behauptete eine Aussage ueber ein Fenster, das laengst geschlossen
         # ist.
-        gefiltert = self._without_running_bar(umgewandelt) if end is None else tuple(umgewandelt)
+        gefiltert = (
+            self._without_running_bar(umgewandelt, angefragt_um)
+            if end is None
+            else tuple(umgewandelt)
+        )
         return self._on_grid(symbol, gefiltert)
 
-    def _without_running_bar(self, bars: Iterable[IntradayBar]) -> Sequence[IntradayBar]:
+    def _without_running_bar(
+        self, bars: Iterable[IntradayBar], angefragt_um: datetime
+    ) -> Sequence[IntradayBar]:
         """Laesst den noch laufenden Bar weg.
 
         Auf ``endDateTime=""`` antwortet IBKR bis zum aktuellen Augenblick --
@@ -740,8 +750,17 @@ class IbAsyncBarSource:
 
         Dieselbe Regel wie fuer Kerzen, eine Ebene tiefer: Was noch laeuft,
         zaehlt nicht.
+
+        **Gemessen wird vor der Anfrage, nicht nach der Antwort.** Dazwischen
+        liegen Sekunden, und in ihnen kann der Bar enden: Er kaeme als
+        Zwischenstand an, gaelte bei der Pruefung als fertig und bliebe fuer
+        immer im Bestand (ADR 0075, Punkt 7).
+
+        Derselbe Grund verlangt den **Sicherheitspuffer**: Was IBKR in den
+        ersten Minuten nach dem Barende noch nachtraegt, soll nicht schon im
+        Bestand stehen. Verloren geht nichts, der naechste Lauf holt den Bar.
         """
-        grenze = self._now() - timedelta(minutes=self._bar_minutes)
+        grenze = angefragt_um - timedelta(minutes=self._bar_minutes) - self._safety_buffer
         return tuple(bar for bar in bars if bar.start <= grenze)
 
     def _on_grid(self, symbol: str, bars: Sequence[IntradayBar]) -> Sequence[IntradayBar]:
